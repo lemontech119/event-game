@@ -59,6 +59,8 @@ interface PuzzleBase {
   correctLine: string;
   /** 정답 뒤 라이언의 대화 (마지막 문제는 ending 대사로 이어져요) */
   after: Line[];
+  /** 틀렸을 때(정답 공개 뒤) 라이언의 대화. 없으면 after 의 첫 줄(축하)만 빼고 써요 */
+  afterWrong?: Line[];
   /** 다음 장소를 알려주는 쪽지 (마지막 문제는 없음) */
   note?: NoteData;
 }
@@ -68,6 +70,8 @@ export interface TextPuzzle extends PuzzleBase {
   kind: "text";
   /** 정답 목록 (띄어쓰기, 대소문자, 마침표 등은 무시하고 비교해요) */
   answers: string[];
+  /** 틀렸을 때 보여줄 정답 글씨 (없으면 answers[0]) */
+  answerLabel?: string;
   placeholder?: string;
 }
 
@@ -92,6 +96,22 @@ export interface AssemblePuzzle extends PuzzleBase {
 
 export type Puzzle = TextPuzzle | ChoicePuzzle | MazePuzzle | AssemblePuzzle;
 
+/** 틀린 문제 수에 따라 나뉘는 엔딩 한 단계 */
+export interface Ending {
+  id: string;
+  /** 이 단계가 되는 틀린 문제 수 범위 (둘 다 포함) */
+  minWrong: number;
+  maxWrong: number;
+  /** 엔딩 제목 */
+  title: string;
+  /** 공통 고백 대사 뒤에 나오는 라이언의 단계별 대사 */
+  lines: Line[];
+  /** 이 단계의 선물 위치 (띄어쓰기 제외 9글자 이상 추천. 마지막 퍼즐의 조각이 여기서 나와요) */
+  finalLocation: string;
+  /** 이 단계의 엔딩 편지. 줄바꿈은 \n */
+  finalMessage: string;
+}
+
 export interface GameData {
   config: {
     title: string;
@@ -99,8 +119,6 @@ export interface GameData {
     date: string;
     /** 게임 전체에서 쓸 수 있는 힌트 횟수 */
     maxHints: number;
-    /** 게임 전체에서 틀릴 수 있는 횟수 (이만큼 틀리면 배드 엔딩) */
-    maxWrong: number;
     /** true 면 문제 화면에 "건너뛰기" 버튼이 보여요 (테스트용! 선물할 땐 false) */
     allowSkip: boolean;
     /** localStorage 키. 게임을 크게 바꿔서 저장된 진행을 무효화하고 싶을 때 바꾸세요 */
@@ -114,20 +132,14 @@ export interface GameData {
     hintNone: string;
     resetTitle: string;
     resetBody: string;
-    /** 기회가 1번 남았을 때 오답 창에 한 번 나오는 경고 */
-    lastChanceWarning: string;
     /** 제한 시간이 지났을 때 오답 창에 나오는 말 */
     timeUp: string;
-    /** 마지막 기회를 날렸을 때 오답 창 버튼 글씨 */
-    gameOverButton: string;
-  };
-  badEnding: {
-    /** 배드 엔딩 대화 (lion-wrong 표정 추천) */
-    lines: Line[];
-    /** 타이틀 카드 */
-    cardTitle: string;
-    cardSubtitle: string;
-    retryButton: string;
+    /** 틀렸을 때 정답 공개 문구 ({answer} 가 정답으로 바뀌어요) */
+    answerReveal: string;
+    /** 틀렸을 때 라이언의 위로 (문제 번호 순서대로 돌려가며 나와요) */
+    wrongComfort: string[];
+    /** 틀렸을 때 다음으로 가는 버튼 글씨 */
+    wrongNext: string;
   };
   backstory: {
     /** 오프닝 1~2번째 화면 (사용자가 정한 대사 그대로!) */
@@ -136,12 +148,10 @@ export interface GameData {
     startNote: NoteData;
     /** 첫 쪽지 뒤, 문제 1 전에 나오는 라이언의 혼잣말 (사건의 원인을 살짝 암시) */
     afterStartNote: Line[];
-    /** 마지막 문제를 푼 뒤 나오는 고백 (사건의 진짜 원인) */
+    /** 마지막 문제를 푼 뒤 모든 엔딩에 공통으로 나오는 대사 (사건의 진짜 원인 + 정해진 고백 대사) */
     endingLines: Line[];
   };
-  /** 선물이 있는 곳. 띄어쓰기 제외 글자 수대로 조각이 나뉘어 각 문제의 보상이 돼요 */
-  finalLocation: string;
-  /** 엔딩 편지. 줄바꿈은 \n */
-  finalMessage: string;
+  /** 틀린 문제 수에 따른 엔딩 단계 (0~8 을 빈틈/겹침 없이 나눠야 해요) */
+  endings: Ending[];
   puzzles: Puzzle[];
 }

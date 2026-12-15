@@ -1,6 +1,6 @@
 "use client";
 
-import { cx, fragments, LAST, puzzles } from "@/lib/engine";
+import { cx, LAST, puzzles } from "@/lib/engine";
 
 interface HudProps {
   place: string;
@@ -8,14 +8,15 @@ interface HudProps {
   solved: number;
   hintsLeft: number;
   maxHints: number;
-  /** 남은 기회 (하트) */
-  heartsLeft: number;
-  maxWrong: number;
+  /** 지금까지 틀린 문제 수 */
+  wrongCount: number;
+  /** 선물 위치 조각 (마지막 문제부터 글자가 보여요. 그 전에는 null) */
+  letters: string[] | null;
   onMenu: () => void;
 }
 
-/** 위쪽 바: 장소 / 문제 번호 / 남은 기회 ❤️ / 힌트 n/3 / 메뉴 + 모은 조각 */
-export function Hud({ place, no, solved, hintsLeft, maxHints, heartsLeft, maxWrong, onMenu }: HudProps) {
+/** 위쪽 바: 장소 / 문제 번호 / 오답 수 / 힌트 n/3 / 메뉴 + 모은 조각 */
+export function Hud({ place, no, solved, hintsLeft, maxHints, wrongCount, letters, onMenu }: HudProps) {
   return (
     <header className="relative z-30 px-4 pt-3">
       <div className="flex items-center justify-between gap-2">
@@ -24,14 +25,10 @@ export function Hud({ place, no, solved, hintsLeft, maxHints, heartsLeft, maxWro
         </div>
         <div className="flex items-center gap-1.5">
           <span
-            className="flex items-center rounded-full bg-white/80 px-2 py-1 text-sm leading-none shadow-sm"
-            aria-label={"남은 기회 " + heartsLeft + "/" + maxWrong}
+            className="rounded-full bg-white/80 px-2.5 py-1 text-sm font-bold text-cherry shadow-sm"
+            aria-label={"틀린 문제 " + wrongCount + "개"}
           >
-            {Array.from({ length: maxWrong }, (_, i) => (
-              <span key={i} className={i < heartsLeft ? "" : "opacity-25 grayscale"}>
-                ❤️
-              </span>
-            ))}
+            ✖ {wrongCount}
           </span>
           <span
             className={cx(
@@ -63,7 +60,7 @@ export function Hud({ place, no, solved, hintsLeft, maxHints, heartsLeft, maxWro
                 got ? "bg-cherry text-white" : "bg-white/60 text-ink/30",
               )}
             >
-              {got ? fragments[i] || "✦" : "?"}
+              {got ? (letters ? letters[i] || "✦" : "🧩") : "?"}
             </span>
           );
         })}

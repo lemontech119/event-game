@@ -1,11 +1,11 @@
 import game from "@/data/game";
-import type { Line, NoteData } from "@/data/types";
+import type { Ending, Line, NoteData, Puzzle } from "@/data/types";
 
 export const config = game.config;
 export const texts = game.texts;
 export const backstory = game.backstory;
 export const puzzles = game.puzzles;
-export const badEnding = game.badEnding;
+export const endings = game.endings;
 export const LAST = puzzles.length - 1;
 
 /** className 합치기 */
@@ -22,9 +22,26 @@ export function fill(t: string): string {
   return t.replace("{max}", String(config.maxHints));
 }
 
-/** finalLocation 의 글자(띄어쓰기 제외)를 문제 1~9 에 나눠주는 조각 */
-function splitFragments(): string[] {
-  const chars = Array.from(game.finalLocation.replace(/\s/g, ""));
+/** 틀렸을 때 보여줄 정답 글씨 */
+export function answerText(p: Puzzle): string {
+  if (p.kind === "text") return p.answerLabel ?? p.answers[0];
+  if (p.kind === "choice") return p.answer;
+  return "";
+}
+
+/** 틀린 문제 수에 맞는 엔딩 (범위를 벗어나면 가장 가까운 단계) */
+export function endingIndexFor(wrong: number): number {
+  const i = endings.findIndex((e) => wrong >= e.minWrong && wrong <= e.maxWrong);
+  if (i >= 0) return i;
+  return wrong < endings[0].minWrong ? 0 : endings.length - 1;
+}
+export function endingFor(wrong: number): Ending {
+  return endings[endingIndexFor(wrong)];
+}
+
+/** 선물 위치의 글자(띄어쓰기 제외)를 문제 1~9 에 나눠주는 조각 */
+export function fragmentsOf(location: string): string[] {
+  const chars = Array.from(location.replace(/\s/g, ""));
   const n = LAST;
   const base = Math.floor(chars.length / n);
   const extra = chars.length % n;
@@ -37,8 +54,9 @@ function splitFragments(): string[] {
   }
   return out;
 }
-export const fragments = splitFragments();
-export const expectedLocation = game.finalLocation.replace(/\s/g, "");
+export function compactLocation(location: string): string {
+  return location.replace(/\s/g, "");
+}
 
 // ---------------------------------------------------------------
 // 진행 순서(스텝) 만들기
@@ -46,12 +64,14 @@ export const expectedLocation = game.finalLocation.replace(/\s/g, "");
 type Body =
   | { k: "title" }
   | { k: "date" }
-  | { k: "talk"; lines: Line[] }
+  /** afterOf: 이 대화가 문제 afterOf 를 푼 뒤의 대화라는 뜻 (틀렸으면 afterWrong 대사로 바뀌어요) */
+  | { k: "talk"; lines: Line[]; afterOf?: number }
+  | { k: "endingTalk" }
   | { k: "note"; note: NoteData }
   | { k: "puzzle"; i: number }
   | { k: "reveal" }
   | { k: "letter" };
-/** pi: 지금 관련된 문제 번호, solved: 지금까지 푼 문제 수 */
+/** pi: 지금 관련된 문제 번호, solved: 지금까지 지나온 문제 수 */
 export type Step = Body & { pi: number; solved: number };
 
 function buildSteps(): Step[] {
@@ -64,46 +84,52 @@ function buildSteps(): Step[] {
   add(0, 0, { k: "talk", lines: backstory.afterStartNote });
   puzzles.forEach((p, i) => {
     add(i, i, { k: "puzzle", i });
-    const lines = i === LAST ? [...p.after, ...backstory.endingLines] : p.after;
-    add(i, i + 1, { k: "talk", lines });
+    if (i === LAST) add(i, i + 1, { k: "talk", lines: [...p.after, ...backstory.endingLines] });
+    else add(i, i + 1, { k: "talk", lines: p.after, afterOf: i });
     if (i < LAST && p.note) add(i + 1, i + 1, { k: "note", note: p.note });
   });
+  add(LAST, puzzles.length, { k: "endingTalk" });
   add(LAST, puzzles.length, { k: "reveal" });
   add(LAST, puzzles.length, { k: "letter" });
   return s;
 }
 export const STEPS = buildSteps();
 
+/** 틀렸을 때의 대화: afterWrong 이 있으면 그것, 없으면 첫 줄(축하)만 빼고 */
+export function afterLinesFor(i: number, wasWrong: boolean): Line[] {
+  const p = puzzles[i];
+  if (!wasWrong) return p.after;
+  const lines = p.afterWrong ?? p.after.slice(1);
+  return lines.length > 0 ? lines : p.after.slice(-1);
+}
+
 // ---------------------------------------------------------------
 // 진행 저장 (localStorage) — useSyncExternalStore 용
 // ---------------------------------------------------------------
 export interface Progress {
-  v: 1;
+  v: 2;
   step: number;
   /** 힌트를 쓴 문제 id 목록 (남은 힌트 = maxHints - 이 목록 길이) */
   hintsUsed: string[];
-  /** 게임 전체에서 틀린 횟수 (maxWrong 이 되면 배드 엔딩) */
-  wrongCount: number;
-  /** 배드 엔딩 진행 중인지 */
-  gameOver: boolean;
+  /** 틀린 문제 id 목록 (엔딩 단계는 이 개수로 정해져요) */
+  wrong: string[];
 }
-export const EMPTY: Progress = { v: 1, step: 0, hintsUsed: [], wrongCount: 0, gameOver: false };
+export const EMPTY: Progress = { v: 2, step: 0, hintsUsed: [], wrong: [] };
 export const SSR = "__ssr__";
 
 export function parseProgress(raw: string): Progress {
   try {
     const o = JSON.parse(raw) as Partial<Progress>;
+    // 예전(v1) 저장본: 저장 키가 바뀌어서 여기까지 오지 않지만, 혹시 와도 안전하게 불러와요
     const step = Number.isInteger(o.step) ? (o.step as number) : 0;
     const ids = new Set(puzzles.map((p) => p.id));
-    const used = Array.isArray(o.hintsUsed)
-      ? o.hintsUsed.filter((x): x is string => typeof x === "string" && ids.has(x))
-      : [];
+    const ids2 = (x: unknown): string[] =>
+      Array.isArray(x) ? Array.from(new Set(x.filter((v): v is string => typeof v === "string" && ids.has(v)))) : [];
     return {
-      v: 1,
+      v: 2,
       step: Math.min(Math.max(step, 0), STEPS.length - 1),
-      hintsUsed: Array.from(new Set(used)).slice(0, config.maxHints),
-      wrongCount: Number.isInteger(o.wrongCount) ? Math.min(Math.max(o.wrongCount as number, 0), config.maxWrong) : 0,
-      gameOver: o.gameOver === true,
+      hintsUsed: ids2(o.hintsUsed).slice(0, config.maxHints),
+      wrong: ids2(o.wrong),
     };
   } catch {
     return EMPTY;

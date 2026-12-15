@@ -116,3 +116,30 @@ if (worst.f < 0.1) throw new Error("some column top is almost never visible (unf
   if (sols.length !== 1) throw new Error("shape scale puzzle must have exactly one solution");
   if (ans.length !== 1 || ans[0] !== pw[0]) throw new Error("puzzle C answer does not match the shape scale solution");
 }
+
+// ---------------------------------------------------------------
+// 🎁 엔딩 단계 검증: 틀린 문제 수(0~8)를 빈틈/겹침 없이 덮는지, 선물 위치가 충분히 긴지
+// ---------------------------------------------------------------
+{
+  const src = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
+  const pz = src.slice(src.indexOf("puzzles: ["));
+  // 틀릴 수 있는 문제 = 글자 입력형 + 보기 선택형 (미로, 조각 맞추기는 틀릴 수 없음)
+  const failable = (pz.match(/kind: "(text|choice)"/g) || []).length;
+  const eb = src.slice(src.indexOf("endings: ["), src.indexOf("puzzles: ["));
+  const tiers = [...eb.matchAll(/minWrong:\s*(\d+),\s*maxWrong:\s*(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const locs = [...eb.matchAll(/finalLocation:\s*"([^"]*)"/g)].map((m) => m[1]);
+  console.log("endings: failable puzzles =", failable, "| tiers =", JSON.stringify(tiers));
+  if (tiers.length < 1 || locs.length !== tiers.length) throw new Error("each ending needs min/max and a finalLocation");
+  for (let w = 0; w <= failable; w++) {
+    const hit = tiers.filter(([a, b]) => w >= a && w <= b).length;
+    if (hit !== 1) throw new Error("wrong count " + w + " matches " + hit + " endings (must be exactly 1)");
+  }
+  if (tiers.some(([a, b]) => a > b || a < 0 || b > failable)) throw new Error("tier range out of 0.." + failable);
+  locs.forEach((l, i) => {
+    const n = Array.from(l.replace(/\s/g, "")).length;
+    console.log("  tier " + (i + 1) + " finalLocation chars =", n, n < 9 ? "⚠️ WARNING: 9글자 이상 추천 (placeholder 라면 괜찮아요)" : "ok");
+  });
+  const confession = "사실 어젯밤의 나는… 처음부터 공주님이랑 같이 이 쪽지들을 따라가고 싶었던 것 같아.";
+  if (!src.includes(confession)) throw new Error("confession line missing");
+  if (/maxWrong:\s*3,\s*\/\/ 💔|badEnding|lastChanceWarning/.test(src)) throw new Error("old bad ending leftovers in game.ts");
+}

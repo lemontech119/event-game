@@ -3,11 +3,14 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   EMPTY,
-  LAST,
   SSR,
   STEPS,
+  afterLinesFor,
   config,
-  fragments,
+  endingFor,
+  endingIndexFor,
+  endings,
+  fragmentsOf,
   getServerSnapshot,
   getSnapshot,
   parseProgress,
@@ -16,7 +19,6 @@ import {
   texts,
   writeProgress,
 } from "@/lib/engine";
-import { BadEnding } from "./BadEnding";
 import { Hud } from "./Hud";
 import { LionPreload } from "./Lion";
 import { PuzzleScreen } from "./PuzzleScreen";
@@ -31,9 +33,9 @@ export default function Game() {
   const stepNo = progress.step;
   const step = STEPS[stepNo];
   const hintsLeft = Math.max(0, config.maxHints - progress.hintsUsed.length);
-  const heartsLeft = Math.max(0, config.maxWrong - progress.wrongCount);
-  // 마지막 오답 뒤에도 피드백을 먼저 보여줘야 해서, 배드 엔딩은 gameOver 플래그로만 판단해요
-  const gameOver = progress.gameOver;
+  const wrongCount = progress.wrong.length;
+  const endingNo = endingIndexFor(wrongCount);
+  const ending = endingFor(wrongCount);
   const go = (n: number) => writeProgress({ ...progress, step: n });
   const next = () => go(Math.min(stepNo + 1, STEPS.length - 1));
   const reset = () => {
@@ -42,9 +44,7 @@ export default function Game() {
   };
 
   let scene = null;
-  if (raw !== SSR && gameOver) {
-    scene = <BadEnding onRetry={reset} />;
-  } else if (raw !== SSR) {
+  if (raw !== SSR) {
     switch (step.k) {
       case "title":
         scene = <TitleScene key={stepNo} onStart={next} />;
@@ -52,8 +52,17 @@ export default function Game() {
       case "date":
         scene = <DateScene key={stepNo} onNext={next} />;
         break;
-      case "talk":
-        scene = <TalkScene key={stepNo} lines={step.lines} onDone={next} />;
+      case "talk": {
+        // 틀린 문제 뒤에는 "틀렸을 때" 대사로 이어져요
+        const lines =
+          step.afterOf !== undefined
+            ? afterLinesFor(step.afterOf, progress.wrong.includes(puzzles[step.afterOf].id))
+            : step.lines;
+        scene = <TalkScene key={stepNo} lines={lines} onDone={next} />;
+        break;
+      }
+      case "endingTalk":
+        scene = <TalkScene key={stepNo} lines={ending.lines} onDone={next} />;
         break;
       case "note":
         scene = <NoteScene key={stepNo} note={step.note} onNext={next} />;
@@ -66,7 +75,6 @@ export default function Game() {
             puzzle={p}
             index={step.i}
             total={puzzles.length}
-            fragment={step.i < LAST ? fragments[step.i] : ""}
             hintUsed={progress.hintsUsed.includes(p.id)}
             hintsLeft={hintsLeft}
             onUseHint={() => {
@@ -75,29 +83,27 @@ export default function Game() {
               }
             }}
             onSolved={next}
-            heartsLeft={heartsLeft}
+            alreadyWrong={progress.wrong.includes(p.id)}
             onWrong={() => {
-              const n = progress.wrongCount + 1;
-              const over = n >= config.maxWrong;
-              // 마지막 기회면 피드백을 먼저 보여주고, 닫을 때 배드 엔딩으로 가요
-              writeProgress({ ...progress, wrongCount: Math.min(n, config.maxWrong) });
-              return over;
+              if (!progress.wrong.includes(p.id)) writeProgress({ ...progress, wrong: [...progress.wrong, p.id] });
             }}
-            onGameOver={() => writeProgress({ ...progress, wrongCount: config.maxWrong, gameOver: true })}
+            location={ending.finalLocation}
           />
         );
         break;
       }
       case "reveal":
-        scene = <RevealScene key={stepNo} onNext={next} />;
+        scene = <RevealScene key={stepNo} ending={ending} no={endingNo + 1} total={endings.length} wrongCount={wrongCount} onNext={next} />;
         break;
       case "letter":
-        scene = <LetterScene key={stepNo} onReset={reset} />;
+        scene = <LetterScene key={stepNo} ending={ending} wrongCount={wrongCount} onReset={reset} />;
         break;
     }
   }
 
-  const showHud = raw !== SSR && stepNo >= 2 && !gameOver;
+  const showHud = raw !== SSR && stepNo >= 2;
+  // 마지막 문제부터는 엔딩 단계가 정해져서 조각의 글자가 보여요
+  const letters = step.pi === puzzles.length - 1 ? fragmentsOf(ending.finalLocation) : null;
 
   return (
     <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#fff3dc] to-[#ffe4d0] text-ink shadow-xl">
@@ -110,8 +116,8 @@ export default function Game() {
           solved={step.solved}
           hintsLeft={hintsLeft}
           maxHints={config.maxHints}
-          heartsLeft={heartsLeft}
-          maxWrong={config.maxWrong}
+          wrongCount={wrongCount}
+          letters={letters}
           onMenu={() => setMenu(true)}
         />
       )}

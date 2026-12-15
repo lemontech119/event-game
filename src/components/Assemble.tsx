@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { cx, expectedLocation, fragments } from "@/lib/engine";
+import { compactLocation, cx, fragmentsOf } from "@/lib/engine";
 
-/** 마지막 문제: 모은 조각을 장소 순서대로 눌러서 선물 위치를 완성 */
-export function Assemble({ onResult }: { onResult: (ok: boolean) => void }) {
+/** 마지막 문제: 모은 조각을 장소 순서대로 눌러서 선물 위치를 완성 (location = 이번 엔딩 단계의 선물 위치) */
+export function Assemble({ location, onResult }: { location: string; onResult: (ok: boolean) => void }) {
+  const fragments = fragmentsOf(location);
+  const expected = compactLocation(location);
   const chips = fragments.map((f, i) => ({ i, f })).filter((x) => x.f !== "");
   // 눈에 띄게 뒤섞은 순서 (랜덤 없이 고정)
   const shuffled = [...chips].sort((a, b) => ((a.i * 5 + 2) % 11) - ((b.i * 5 + 2) % 11));
@@ -55,7 +57,7 @@ export function Assemble({ onResult }: { onResult: (ok: boolean) => void }) {
         <button
           type="button"
           disabled={!complete}
-          onClick={() => onResult(joined === expectedLocation)}
+          onClick={() => onResult(joined === expected)}
           className="rounded-full bg-cherry px-6 py-2 font-bold text-white shadow disabled:opacity-40"
         >
           확인

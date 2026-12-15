@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Puzzle } from "@/data/types";
-import { config, cx, fill, normalize, texts } from "@/lib/engine";
+import { answerText, config, cx, fill, normalize, texts } from "@/lib/engine";
 import { Assemble } from "./Assemble";
 import { Lion } from "./Lion";
 import { Maze } from "./Maze";
 import { VisualView } from "./Visuals";
 
-type Phase = "play" | "wrong" | "correct";
+/** play: 푸는 중 / correct: 정답 / wrong: 오답(정답 공개, 다음으로) / retry: 마지막 퍼즐 조각 순서 틀림(다시 시도) */
+type Phase = "play" | "correct" | "wrong" | "retry";
 
 /** 제한 시간 카운트다운 (풀이 중일 때만 렌더링 → 다시 풀 때마다 처음부터) */
 function Countdown({ limit, onTimeout }: { limit: number; onTimeout: () => void }) {
@@ -36,55 +37,51 @@ interface Props {
   puzzle: Puzzle;
   index: number;
   total: number;
-  /** 이 문제를 풀면 받는 조각 ("" 이면 조각 없음) */
-  fragment: string;
   hintUsed: boolean;
   hintsLeft: number;
   onUseHint: () => void;
+  /** 정답을 맞혔거나, 오답 정답공개를 보고 "다음 쪽지로" 를 눌렀을 때 */
   onSolved: () => void;
-  /** 지금 남아 있는 기회 (하트) */
-  heartsLeft: number;
-  /** 오답이 하나 늘었을 때 호출. 이번 오답으로 게임이 끝나면 true 를 돌려줘요 */
-  onWrong: () => boolean;
-  /** 마지막 오답 피드백을 닫은 뒤 배드 엔딩으로 */
-  onGameOver: () => void;
+  /** 이미 틀린 문제인지 (새로고침해도 한 번만 풀 수 있어요) */
+  alreadyWrong: boolean;
+  /** 이번에 틀렸다고 저장 */
+  onWrong: () => void;
+  /** 마지막 퍼즐에서 쓰는, 이번 엔딩 단계의 선물 위치 */
+  location: string;
 }
 
 export function PuzzleScreen({
   puzzle,
   index,
   total,
-  fragment,
   hintUsed,
   hintsLeft,
   onUseHint,
   onSolved,
-  heartsLeft,
+  alreadyWrong,
   onWrong,
-  onGameOver,
+  location,
 }: Props) {
-  const [phase, setPhase] = useState<Phase>("play");
-  const [wrongCount, setWrongCount] = useState(0);
+  const [phase, setPhase] = useState<Phase>(alreadyWrong ? "wrong" : "play");
   const [askHint, setAskHint] = useState(false);
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
-  // 이번 오답이 마지막 기회였는지 / 기회가 1번 남았는지 (오답 창에 표시)
-  const [fatal, setFatal] = useState(false);
-  const [warn, setWarn] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
+  const [retries, setRetries] = useState(0);
   const limit = puzzle.timeLimitSec ?? 0;
+  // 틀려도 되는(= 한 번만 풀 수 있는) 문제는 글자 입력형과 보기 선택형이에요. 미로/조각 맞추기는 실패가 없어요.
+  const failable = puzzle.kind === "text" || puzzle.kind === "choice";
 
   const result = (ok: boolean, timeout = false) => {
     setTimedOut(timeout);
     if (ok) {
       setPhase("correct");
-    } else {
-      // 미로는 result(true) 만 부르므로 오답으로 세지 않아요
-      const gameOver = onWrong();
-      setFatal(gameOver);
-      setWarn(!gameOver && heartsLeft - 1 === 1);
-      setWrongCount((n) => n + 1);
+    } else if (failable) {
+      onWrong();
       setPhase("wrong");
+    } else {
+      setRetries((n) => n + 1);
+      setPhase("retry");
     }
   };
 
@@ -96,8 +93,9 @@ export function PuzzleScreen({
 
   const wrongLine =
     puzzle.wrongLines.length > 0
-      ? puzzle.wrongLines[(wrongCount - 1 + puzzle.wrongLines.length) % puzzle.wrongLines.length]
+      ? puzzle.wrongLines[(phase === "retry" ? Math.max(0, retries - 1) : index) % puzzle.wrongLines.length]
       : "앗, 아닌가 봐! 다시 한번 해보자!";
+  const comfort = texts.wrongComfort[index % texts.wrongComfort.length];
 
   return (
     <div className="relative z-10 flex flex-1 flex-col gap-3 px-4 pb-8 pt-3">
@@ -117,6 +115,7 @@ export function PuzzleScreen({
             {index + 1}/{total} · {puzzle.title}
           </h2>
         </div>
+        {failable && <p className="mb-2 text-xs font-bold text-cherry">☝️ 기회는 딱 한 번! 신중하게~</p>}
         <p className="whitespace-pre-line leading-relaxed text-ink">{puzzle.question}</p>
         {puzzle.visual && <VisualView v={puzzle.visual} />}
         {limit > 0 && phase === "play" && <Countdown limit={limit} onTimeout={() => result(false, true)} />}
@@ -166,7 +165,7 @@ export function PuzzleScreen({
             </div>
           )}
           {puzzle.kind === "maze" && <Maze grid={puzzle.grid} onSolved={() => result(true)} />}
-          {puzzle.kind === "assemble" && <Assemble onResult={result} />}
+          {puzzle.kind === "assemble" && <Assemble location={location} onResult={result} />}
         </div>
       </section>
 
@@ -229,42 +228,42 @@ export function PuzzleScreen({
 
       {phase !== "play" && (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4">
-          <div className={cx("w-full max-w-md rounded-3xl bg-white p-5 text-center shadow-2xl", phase === "wrong" ? "animate-shake" : "animate-pop")}>
+          <div className={cx("w-full max-w-md rounded-3xl bg-white p-5 text-center shadow-2xl", phase === "correct" ? "animate-pop" : "animate-shake")}>
             <div className="mx-auto w-40 rounded-3xl bg-paper p-1">
               <Lion mood={phase === "correct" ? "correct" : "wrong"} className="h-auto w-full" />
             </div>
-            {phase === "correct" ? (
+            {phase === "correct" && (
               <>
                 <p className="mt-3 text-xl font-bold text-pine">{puzzle.correctLine}</p>
                 {puzzle.kind !== "assemble" && (
                   <p className="mt-2 rounded-xl bg-gold/30 px-3 py-2 text-ink">
-                    🧩 조각 획득! <b className="text-cherry">{fragment || "✦"}</b> <span className="text-xs text-ink/60">(장소 {String.fromCharCode(65 + index)})</span>
+                    🧩 비밀 조각 획득! <span className="text-xs text-ink/60">(장소 {String.fromCharCode(65 + index)})</span>
                   </p>
                 )}
                 <button type="button" onClick={onSolved} className="mt-4 w-full rounded-full bg-cherry py-3 text-lg font-bold text-white shadow">
                   계속하기
                 </button>
               </>
-            ) : (
+            )}
+            {phase === "wrong" && (
               <>
                 <p className="mt-3 leading-relaxed text-ink">{timedOut ? texts.timeUp : wrongLine}</p>
-                {warn && (
-                  <p className="mt-3 rounded-xl bg-cherry/10 px-3 py-2 text-sm font-bold text-cherry">💔 {texts.lastChanceWarning}</p>
-                )}
-                <p className="mt-2 text-xs text-ink/50">
-                  남은 기회{" "}
-                  {Array.from({ length: config.maxWrong }, (_, i) => (
-                    <span key={i} className={i < (fatal ? 0 : heartsLeft - 1) ? "" : "opacity-25 grayscale"}>
-                      ❤️
-                    </span>
-                  ))}
+                <p className="mt-2 rounded-xl bg-gold/30 px-3 py-2 text-ink">
+                  {texts.answerReveal.split("{answer}")[0]}
+                  <b className="text-cherry">{answerText(puzzle)}</b>
+                  {texts.answerReveal.split("{answer}")[1]}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => (fatal ? onGameOver() : setPhase("play"))}
-                  className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow"
-                >
-                  {fatal ? texts.gameOverButton : "다시 풀어볼게"}
+                <p className="mt-2 text-sm leading-relaxed text-ink/70">{comfort}</p>
+                <button type="button" onClick={onSolved} className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow">
+                  {texts.wrongNext}
+                </button>
+              </>
+            )}
+            {phase === "retry" && (
+              <>
+                <p className="mt-3 leading-relaxed text-ink">{wrongLine}</p>
+                <button type="button" onClick={() => setPhase("play")} className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow">
+                  다시 풀어볼게
                 </button>
               </>
             )}

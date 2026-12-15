@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import type { Line, NoteData } from "@/data/types";
-import game from "@/data/game";
+import type { Ending, Line, NoteData } from "@/data/types";
 import { config, texts } from "@/lib/engine";
 import { DialogueBox } from "./Dialogue";
 import { Lion } from "./Lion";
@@ -90,26 +89,43 @@ export function NoteScene({ note, onNext }: { note: NoteData; onNext: () => void
   );
 }
 
-export function RevealScene({ onNext }: { onNext: () => void }) {
+function WrongBadge({ n }: { n: number }) {
   return (
-    <Tap onTap={onNext} className="relative z-10 flex flex-1 flex-col items-center justify-center gap-6 px-6 py-10 text-center">
+    <p className="rounded-full bg-white/80 px-4 py-1 text-sm font-bold text-cherry shadow-sm">틀린 문제 {n}개</p>
+  );
+}
+
+interface EndingProps {
+  ending: Ending;
+  wrongCount: number;
+}
+
+export function RevealScene({ ending, no, total, wrongCount, onNext }: EndingProps & { no: number; total: number; onNext: () => void }) {
+  return (
+    <Tap onTap={onNext} className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-6 py-10 text-center">
+      <p className="animate-fade font-hand text-xl text-pine">
+        ENDING {no}/{total}
+      </p>
+      <p className="animate-fade font-hand text-3xl font-bold text-cherry">{ending.title}</p>
+      <WrongBadge n={wrongCount} />
       <p className="font-hand animate-fade text-3xl text-pine">🎁 선물은 바로 여기!</p>
       <div className="animate-pop rounded-3xl border-4 border-dashed border-cherry bg-paper px-6 py-10 shadow-2xl">
-        <p className="font-hand text-4xl font-bold leading-snug text-cherry">{game.finalLocation}</p>
+        <p className="font-hand text-4xl font-bold leading-snug text-cherry">{ending.finalLocation}</p>
       </div>
       <p className="animate-blink text-sm text-ink/60">탭해서 계속 ▼</p>
     </Tap>
   );
 }
 
-export function LetterScene({ onReset }: { onReset: () => void }) {
+export function LetterScene({ ending, wrongCount, onReset }: EndingProps & { onReset: () => void }) {
   return (
     <div className="relative z-10 flex flex-1 flex-col items-center gap-5 px-5 py-8 text-center">
       <div className="animate-float w-44 rounded-[2rem] bg-paper p-2 shadow-xl ring-4 ring-white/80">
         <Lion mood="finale" className="h-auto w-full" />
       </div>
+      <WrongBadge n={wrongCount} />
       <div className="note-paper w-full rounded-sm px-6 py-8 text-left shadow-2xl">
-        <p className="font-hand whitespace-pre-line text-2xl leading-relaxed text-ink">{game.finalMessage}</p>
+        <p className="font-hand whitespace-pre-line text-2xl leading-relaxed text-ink">{ending.finalMessage}</p>
       </div>
       <p className="font-hand text-3xl font-bold text-cherry">Merry Christmas 🎄</p>
       <button type="button" onClick={onReset} className="mt-2 text-sm text-ink/50 underline underline-offset-4">
