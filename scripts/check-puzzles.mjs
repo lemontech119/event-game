@@ -33,7 +33,7 @@ const Y = 1, G = 3, Rr = 6;
 console.log("scales:", Rr === 2 * G, G + Y === 4 * Y, "R+G =", Rr + G);
 
 // 수열
-console.log("sequence:", [3, 6, 11, 18, 27].map((v, i, a) => (i ? v - a[i - 1] : 0)).join(","), "next=", 27 + 11);
+console.log("sequence:", [2, 3, 5, 9, 17, 33].every((v, i, a) => !i || v === a[i - 1] * 2 - 1), "next=", 33 * 2 - 1);
 
 // 암호
 const enc = (s, k) => [...s].map((c) => String.fromCharCode(((c.charCodeAt(0) - 65 + k) % 26) + 65)).join("");
