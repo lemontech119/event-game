@@ -1,0 +1,127 @@
+// 게임 데이터의 타입 정의입니다. (내용 수정은 game.ts 에서 하세요!)
+
+/** 라이언의 표정 = public/characters/lion-○○.png */
+export type Mood =
+  | "greeting" // 인사
+  | "puzzle" // 문제 낼 때
+  | "correct" // 정답
+  | "wrong" // 오답 / 당황
+  | "hint" // 힌트
+  | "christmas" // 크리스마스 분위기
+  | "finale"; // 엔딩
+
+/** 라이언의 대사 한 줄 */
+export interface Line {
+  mood: Mood;
+  text: string;
+}
+
+/** 쪽지 (술 취한 라이언이 남긴 글씨) */
+export interface NoteData {
+  /** 쪽지에 크게 적힌 글씨. 예: "장소 B로" */
+  text: string;
+  /** 쪽지 구석에 삐뚤빼뚤 적힌 작은 낙서 (술 취한 라이언의 속마음) */
+  scribble?: string;
+}
+
+/** 문제에 같이 보여줄 그림/표 */
+export type Visual =
+  | { type: "statements"; items: { who: string; text: string }[] } // 용의자 진술
+  | { type: "scales"; rows: { left: string; right: string }[] } // 저울
+  | { type: "matchsticks"; equation: string } // 성냥개비 식 (예: "6+4=3")
+  | { type: "sequence"; items: string[] } // 숫자열 (마지막은 "?")
+  | { type: "cipher"; text: string } // 암호문
+  | { type: "clues"; items: string[]; seats?: number }; // 단서 목록 (seats: 자리 수)
+
+interface PuzzleBase {
+  /** 고유 ID (힌트 사용 기록에 쓰여요. 바꾸지 마세요) */
+  id: string;
+  /** 쪽지가 가리키는 장소 이름. 예: "장소 A" */
+  place: string;
+  /** 문제 제목 */
+  title: string;
+  /** 난이도 표시 */
+  level: "쉬움" | "보통" | "어려움" | "마지막";
+  /** 문제 시작 전 라이언의 한마디 */
+  intro: string;
+  /** 문제 내용 */
+  question: string;
+  visual?: Visual;
+  /** 라이언의 힌트 (게임 전체에서 maxHints 번만 볼 수 있어요) */
+  hint: string;
+  /** 오답일 때 라이언의 말 (돌아가며 나와요) */
+  wrongLines: string[];
+  /** 정답일 때 라이언의 한마디 */
+  correctLine: string;
+  /** 정답 뒤 라이언의 대화 (마지막 문제는 ending 대사로 이어져요) */
+  after: Line[];
+  /** 다음 장소를 알려주는 쪽지 (마지막 문제는 없음) */
+  note?: NoteData;
+}
+
+/** 글자 입력형 */
+export interface TextPuzzle extends PuzzleBase {
+  kind: "text";
+  /** 정답 목록 (띄어쓰기, 대소문자, 마침표 등은 무시하고 비교해요) */
+  answers: string[];
+  placeholder?: string;
+}
+
+/** 보기 선택형 */
+export interface ChoicePuzzle extends PuzzleBase {
+  kind: "choice";
+  choices: string[];
+  /** choices 중 정답 (글자가 똑같아야 해요) */
+  answer: string;
+}
+
+/** 미로 (S=시작, G=도착, #=벽, .=길) */
+export interface MazePuzzle extends PuzzleBase {
+  kind: "maze";
+  grid: string[];
+}
+
+/** 마지막 문제: 모은 조각을 장소 순서대로 이어붙이기 (정답은 finalLocation 에서 자동 계산) */
+export interface AssemblePuzzle extends PuzzleBase {
+  kind: "assemble";
+}
+
+export type Puzzle = TextPuzzle | ChoicePuzzle | MazePuzzle | AssemblePuzzle;
+
+export interface GameData {
+  config: {
+    title: string;
+    subtitle: string;
+    date: string;
+    /** 게임 전체에서 쓸 수 있는 힌트 횟수 */
+    maxHints: number;
+    /** true 면 문제 화면에 "건너뛰기" 버튼이 보여요 (테스트용! 선물할 땐 false) */
+    allowSkip: boolean;
+    /** localStorage 키. 게임을 크게 바꿔서 저장된 진행을 무효화하고 싶을 때 바꾸세요 */
+    storageKey: string;
+    /** 타이핑 속도 (ms/글자) */
+    typingSpeedMs: number;
+  };
+  texts: {
+    startButton: string;
+    hintAsk: string;
+    hintNone: string;
+    resetTitle: string;
+    resetBody: string;
+  };
+  backstory: {
+    /** 오프닝 1~2번째 화면 (사용자가 정한 대사 그대로!) */
+    openingLines: Line[];
+    /** 첫 쪽지 "장소 A로" */
+    startNote: NoteData;
+    /** 첫 쪽지 뒤, 문제 1 전에 나오는 라이언의 혼잣말 (사건의 원인을 살짝 암시) */
+    afterStartNote: Line[];
+    /** 마지막 문제를 푼 뒤 나오는 고백 (사건의 진짜 원인) */
+    endingLines: Line[];
+  };
+  /** 선물이 있는 곳. 띄어쓰기 제외 글자 수대로 조각이 나뉘어 각 문제의 보상이 돼요 */
+  finalLocation: string;
+  /** 엔딩 편지. 줄바꿈은 \n */
+  finalMessage: string;
+  puzzles: Puzzle[];
+}
