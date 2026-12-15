@@ -28,10 +28,6 @@ for (const eater of who) {
 }
 console.log("cake:", found);
 
-// 저울
-const Y = 1, G = 3, Rr = 6;
-console.log("scales:", Rr === 2 * G, G + Y === 4 * Y, "R+G =", Rr + G);
-
 // 수열
 console.log("sequence:", [2, 3, 5, 9, 17, 33].every((v, i, a) => !i || v === a[i - 1] * 2 - 1), "next=", 33 * 2 - 1);
 
@@ -99,3 +95,24 @@ const worst = fr.reduce((m, c) => (c.f < m.f ? c : m));
 const hard = fr.filter((c) => c.f < 0.45).length;
 console.log("cubes: columns =", fr.length, "empty =", H.flat().filter((v) => v === 0).length, "worst visibility = " + (worst.f * 100).toFixed(0) + "% (x=" + worst.x + ", z=" + worst.z + ", h=" + worst.h + ")", "| columns visible <45% of the turn:", hard);
 if (worst.f < 0.1) throw new Error("some column top is almost never visible (unfair)");
+
+// ---------------------------------------------------------------
+// ⚖️ 장소 C 도형 저울 비밀번호 검증
+//   ◇ = ▽ 5개, □ = △ 2개, △ + 2 = ◇, ▽ + 2 = △, 무게는 1 이상의 정수
+//   PASSWORD = □ ▽ △ ◇
+// ---------------------------------------------------------------
+{
+  const sols = [];
+  for (let d = 1; d <= 20; d++) // ▽
+    for (let u = 1; u <= 20; u++) // △
+      for (let m = 1; m <= 20; m++) // ◇
+        for (let q = 1; q <= 20; q++) // □
+          if (m === 5 * d && q === 2 * u && u + 2 === m && d + 2 === u) sols.push({ down: d, up: u, diamond: m, square: q });
+  const pw = sols.map((s) => "" + s.square + s.down + s.up + s.diamond);
+  const src = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
+  const blk = src.slice(src.indexOf('id: "p3-scales"'));
+  const ans = blk.match(/answers:\s*\[([^\]]*)\]/)[1].match(/"([^"]*)"/g).map((x) => x.slice(1, -1));
+  console.log("shape scales: solutions =", sols.length, JSON.stringify(sols[0]), "password =", pw.join(","), "| game answers =", ans.join(","));
+  if (sols.length !== 1) throw new Error("shape scale puzzle must have exactly one solution");
+  if (ans.length !== 1 || ans[0] !== pw[0]) throw new Error("puzzle C answer does not match the shape scale solution");
+}

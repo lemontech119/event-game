@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { Visual } from "@/data/types";
+import { ShapeScales } from "./ShapeScales";
 
 // three.js 는 브라우저에서만 불러와요 (서버 렌더링 X)
 const CubeView = dynamic(() => import("./CubeView"), {
@@ -92,6 +93,8 @@ export function VisualView({ v }: { v: Visual }) {
           ))}
         </ul>
       );
+    case "shapeScales":
+      return <ShapeScales />;
     case "scales":
       return (
         <div className="mt-3 space-y-2">

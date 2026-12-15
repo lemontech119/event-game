@@ -28,6 +28,7 @@ export interface NoteData {
 export type Visual =
   | { type: "statements"; items: { who: string; text: string }[] } // 용의자 진술
   | { type: "scales"; rows: { left: string; right: string }[] } // 저울
+  | { type: "shapeScales" } // 도형 저울 비밀번호 (장소 C)
   | { type: "matchsticks"; equation: string } // 성냥개비 식 (예: "6+4=3")
   | { type: "sequence"; items: string[] } // 숫자열 (마지막은 "?")
   | { type: "cipher"; text: string } // 암호문
