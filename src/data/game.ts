@@ -139,7 +139,7 @@ const game: GameData = {
       timeLimitSec: 0, // ⏱ 제한 시간(초). 0 = 제한 없음
       answers: [String(CUBE_TOTAL), CUBE_TOTAL + "개"],
       placeholder: "큐브 개수를 숫자로 입력해줘",
-      hint: "보이는 윗면마다 그 기둥이 몇 층인지 세어봐. 바닥까지 꽉 차 있어!",
+      hint: "정답은 100개보다 많고 110개보다 적어.",
       wrongLines: ["앗, 아쉬워! 가려서 안 보이는 칸도 아래까지 꽉 차 있다는 걸 잊지 마!", "음… 다시! 윗면마다 몇 층인지 차근차근 세어보자~"],
       correctLine: "정답! 공주님 눈은 CT야?!",
       after: [
