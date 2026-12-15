@@ -95,6 +95,8 @@ export interface GameData {
     date: string;
     /** 게임 전체에서 쓸 수 있는 힌트 횟수 */
     maxHints: number;
+    /** 게임 전체에서 틀릴 수 있는 횟수 (이만큼 틀리면 배드 엔딩) */
+    maxWrong: number;
     /** true 면 문제 화면에 "건너뛰기" 버튼이 보여요 (테스트용! 선물할 땐 false) */
     allowSkip: boolean;
     /** localStorage 키. 게임을 크게 바꿔서 저장된 진행을 무효화하고 싶을 때 바꾸세요 */
@@ -108,6 +110,18 @@ export interface GameData {
     hintNone: string;
     resetTitle: string;
     resetBody: string;
+    /** 기회가 1번 남았을 때 오답 창에 한 번 나오는 경고 */
+    lastChanceWarning: string;
+    /** 마지막 기회를 날렸을 때 오답 창 버튼 글씨 */
+    gameOverButton: string;
+  };
+  badEnding: {
+    /** 배드 엔딩 대화 (lion-wrong 표정 추천) */
+    lines: Line[];
+    /** 타이틀 카드 */
+    cardTitle: string;
+    cardSubtitle: string;
+    retryButton: string;
   };
   backstory: {
     /** 오프닝 1~2번째 화면 (사용자가 정한 대사 그대로!) */

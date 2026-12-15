@@ -5,6 +5,7 @@ export const config = game.config;
 export const texts = game.texts;
 export const backstory = game.backstory;
 export const puzzles = game.puzzles;
+export const badEnding = game.badEnding;
 export const LAST = puzzles.length - 1;
 
 /** className 합치기 */
@@ -81,8 +82,12 @@ export interface Progress {
   step: number;
   /** 힌트를 쓴 문제 id 목록 (남은 힌트 = maxHints - 이 목록 길이) */
   hintsUsed: string[];
+  /** 게임 전체에서 틀린 횟수 (maxWrong 이 되면 배드 엔딩) */
+  wrongCount: number;
+  /** 배드 엔딩 진행 중인지 */
+  gameOver: boolean;
 }
-export const EMPTY: Progress = { v: 1, step: 0, hintsUsed: [] };
+export const EMPTY: Progress = { v: 1, step: 0, hintsUsed: [], wrongCount: 0, gameOver: false };
 export const SSR = "__ssr__";
 
 export function parseProgress(raw: string): Progress {
@@ -97,6 +102,8 @@ export function parseProgress(raw: string): Progress {
       v: 1,
       step: Math.min(Math.max(step, 0), STEPS.length - 1),
       hintsUsed: Array.from(new Set(used)).slice(0, config.maxHints),
+      wrongCount: Number.isInteger(o.wrongCount) ? Math.min(Math.max(o.wrongCount as number, 0), config.maxWrong) : 0,
+      gameOver: o.gameOver === true,
     };
   } catch {
     return EMPTY;

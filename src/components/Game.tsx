@@ -16,6 +16,7 @@ import {
   texts,
   writeProgress,
 } from "@/lib/engine";
+import { BadEnding } from "./BadEnding";
 import { Hud } from "./Hud";
 import { LionPreload } from "./Lion";
 import { PuzzleScreen } from "./PuzzleScreen";
@@ -30,6 +31,9 @@ export default function Game() {
   const stepNo = progress.step;
   const step = STEPS[stepNo];
   const hintsLeft = Math.max(0, config.maxHints - progress.hintsUsed.length);
+  const heartsLeft = Math.max(0, config.maxWrong - progress.wrongCount);
+  // 마지막 오답 뒤에도 피드백을 먼저 보여줘야 해서, 배드 엔딩은 gameOver 플래그로만 판단해요
+  const gameOver = progress.gameOver;
   const go = (n: number) => writeProgress({ ...progress, step: n });
   const next = () => go(Math.min(stepNo + 1, STEPS.length - 1));
   const reset = () => {
@@ -38,7 +42,9 @@ export default function Game() {
   };
 
   let scene = null;
-  if (raw !== SSR) {
+  if (raw !== SSR && gameOver) {
+    scene = <BadEnding onRetry={reset} />;
+  } else if (raw !== SSR) {
     switch (step.k) {
       case "title":
         scene = <TitleScene key={stepNo} onStart={next} />;
@@ -69,6 +75,15 @@ export default function Game() {
               }
             }}
             onSolved={next}
+            heartsLeft={heartsLeft}
+            onWrong={() => {
+              const n = progress.wrongCount + 1;
+              const over = n >= config.maxWrong;
+              // 마지막 기회면 피드백을 먼저 보여주고, 닫을 때 배드 엔딩으로 가요
+              writeProgress({ ...progress, wrongCount: Math.min(n, config.maxWrong) });
+              return over;
+            }}
+            onGameOver={() => writeProgress({ ...progress, wrongCount: config.maxWrong, gameOver: true })}
           />
         );
         break;
@@ -82,7 +97,7 @@ export default function Game() {
     }
   }
 
-  const showHud = raw !== SSR && stepNo >= 2;
+  const showHud = raw !== SSR && stepNo >= 2 && !gameOver;
 
   return (
     <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#fff3dc] to-[#ffe4d0] text-ink shadow-xl">
@@ -95,6 +110,8 @@ export default function Game() {
           solved={step.solved}
           hintsLeft={hintsLeft}
           maxHints={config.maxHints}
+          heartsLeft={heartsLeft}
+          maxWrong={config.maxWrong}
           onMenu={() => setMenu(true)}
         />
       )}

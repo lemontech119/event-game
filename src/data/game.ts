@@ -30,6 +30,7 @@ const game: GameData = {
     subtitle: "2026 Christmas Event",
     date: "2026.12.25",
     maxHints: 3, // 🔔 게임 전체에서 쓸 수 있는 힌트 횟수 (문제마다가 아니라 총 3번!)
+    maxWrong: 3, // 💔 게임 전체에서 틀릴 수 있는 횟수 (이만큼 틀리면 배드 엔딩!)
     allowSkip: false, // 테스트할 땐 true 로 바꾸면 "건너뛰기" 버튼이 나와요. 선물할 땐 false!
     storageKey: "lion-christmas-2026-v1",
     typingSpeedMs: 35,
@@ -41,7 +42,23 @@ const game: GameData = {
     hintAsk: "힌트를 쓸까? 게임 전체에서 딱 {max}번만 쓸 수 있어!",
     hintNone: "힌트는 이제 다 썼어ㅠㅠ 그래도 공주님이라면 할 수 있어! 라이언이 응원할게! 🦁💪",
     resetTitle: "처음부터 다시 할까?",
-    resetBody: "지금까지 푼 문제와 쓴 힌트가 모두 사라져.",
+    resetBody: "지금까지 푼 문제, 쓴 힌트, 틀린 횟수가 모두 사라져.",
+    lastChanceWarning: "공주님… 이제 한 번만 더 틀리면 끝이야!",
+    gameOverButton: "…",
+  },
+
+  // ------------------------------------------------------------
+  // 배드 엔딩: 게임 전체에서 maxWrong 번 틀리면 나오는 엔딩
+  // ------------------------------------------------------------
+  badEnding: {
+    lines: [
+      { mood: "wrong", text: "으아… 쪽지가 더 이상 기억이 안 나… 이러다 선물을 영영 못 찾겠어ㅠㅠ" },
+      { mood: "wrong", text: "미안해 공주님… 내가 너무 어렵게 꼬아놨나 봐." },
+      { mood: "hint", text: "그래도 포기하긴 싫지? 처음부터 다시 같이 찾아보자!" },
+    ],
+    cardTitle: "BAD ENDING",
+    cardSubtitle: "선물을 찾을 수 없어…",
+    retryButton: "처음부터 다시 도전",
   },
 
   // ------------------------------------------------------------

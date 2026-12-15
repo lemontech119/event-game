@@ -20,19 +20,44 @@ interface Props {
   hintsLeft: number;
   onUseHint: () => void;
   onSolved: () => void;
+  /** 지금 남아 있는 기회 (하트) */
+  heartsLeft: number;
+  /** 오답이 하나 늘었을 때 호출. 이번 오답으로 게임이 끝나면 true 를 돌려줘요 */
+  onWrong: () => boolean;
+  /** 마지막 오답 피드백을 닫은 뒤 배드 엔딩으로 */
+  onGameOver: () => void;
 }
 
-export function PuzzleScreen({ puzzle, index, total, fragment, hintUsed, hintsLeft, onUseHint, onSolved }: Props) {
+export function PuzzleScreen({
+  puzzle,
+  index,
+  total,
+  fragment,
+  hintUsed,
+  hintsLeft,
+  onUseHint,
+  onSolved,
+  heartsLeft,
+  onWrong,
+  onGameOver,
+}: Props) {
   const [phase, setPhase] = useState<Phase>("play");
   const [wrongCount, setWrongCount] = useState(0);
   const [askHint, setAskHint] = useState(false);
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
+  // 이번 오답이 마지막 기회였는지 / 기회가 1번 남았는지 (오답 창에 표시)
+  const [fatal, setFatal] = useState(false);
+  const [warn, setWarn] = useState(false);
 
   const result = (ok: boolean) => {
     if (ok) {
       setPhase("correct");
     } else {
+      // 미로는 result(true) 만 부르므로 오답으로 세지 않아요
+      const gameOver = onWrong();
+      setFatal(gameOver);
+      setWarn(!gameOver && heartsLeft - 1 === 1);
       setWrongCount((n) => n + 1);
       setPhase("wrong");
     }
@@ -197,8 +222,23 @@ export function PuzzleScreen({ puzzle, index, total, fragment, hintUsed, hintsLe
             ) : (
               <>
                 <p className="mt-3 leading-relaxed text-ink">{wrongLine}</p>
-                <button type="button" onClick={() => setPhase("play")} className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow">
-                  다시 풀어볼게
+                {warn && (
+                  <p className="mt-3 rounded-xl bg-cherry/10 px-3 py-2 text-sm font-bold text-cherry">💔 {texts.lastChanceWarning}</p>
+                )}
+                <p className="mt-2 text-xs text-ink/50">
+                  남은 기회{" "}
+                  {Array.from({ length: config.maxWrong }, (_, i) => (
+                    <span key={i} className={i < (fatal ? 0 : heartsLeft - 1) ? "" : "opacity-25 grayscale"}>
+                      ❤️
+                    </span>
+                  ))}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => (fatal ? onGameOver() : setPhase("play"))}
+                  className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow"
+                >
+                  {fatal ? texts.gameOverButton : "다시 풀어볼게"}
                 </button>
               </>
             )}

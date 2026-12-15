@@ -8,18 +8,31 @@ interface HudProps {
   solved: number;
   hintsLeft: number;
   maxHints: number;
+  /** 남은 기회 (하트) */
+  heartsLeft: number;
+  maxWrong: number;
   onMenu: () => void;
 }
 
-/** 위쪽 바: 장소 / 문제 번호 / 힌트 n/3 / 메뉴 + 모은 조각 */
-export function Hud({ place, no, solved, hintsLeft, maxHints, onMenu }: HudProps) {
+/** 위쪽 바: 장소 / 문제 번호 / 남은 기회 ❤️ / 힌트 n/3 / 메뉴 + 모은 조각 */
+export function Hud({ place, no, solved, hintsLeft, maxHints, heartsLeft, maxWrong, onMenu }: HudProps) {
   return (
     <header className="relative z-30 px-4 pt-3">
       <div className="flex items-center justify-between gap-2">
         <div className="rounded-full bg-white/80 px-3 py-1 text-sm font-bold text-pine shadow-sm">
           📍 {place} · {no}/{puzzles.length}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <span
+            className="flex items-center rounded-full bg-white/80 px-2 py-1 text-sm leading-none shadow-sm"
+            aria-label={"남은 기회 " + heartsLeft + "/" + maxWrong}
+          >
+            {Array.from({ length: maxWrong }, (_, i) => (
+              <span key={i} className={i < heartsLeft ? "" : "opacity-25 grayscale"}>
+                ❤️
+              </span>
+            ))}
+          </span>
           <span
             className={cx(
               "rounded-full px-3 py-1 text-sm font-bold shadow-sm",
