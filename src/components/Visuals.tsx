@@ -1,4 +1,17 @@
+"use client";
+
+import dynamic from "next/dynamic";
 import type { Visual } from "@/data/types";
+
+// three.js 는 브라우저에서만 불러와요 (서버 렌더링 X)
+const CubeView = dynamic(() => import("./CubeView"), {
+  ssr: false,
+  loading: () => (
+    <div className="mx-auto flex aspect-square w-full max-w-sm items-center justify-center rounded-2xl bg-white/60 text-sm text-ink/50">
+      큐브를 쌓는 중…
+    </div>
+  ),
+});
 
 // ---------- 성냥개비 (7-세그먼트) ----------
 const SEG: Record<string, string> = {
@@ -118,6 +131,12 @@ export function VisualView({ v }: { v: Visual }) {
         <div className="mt-3 rounded-2xl bg-[#3b2a22] px-3 py-4 text-center shadow-inner">
           <p className="font-mono text-3xl font-bold tracking-[0.35em] text-gold">{v.text}</p>
           <p className="mt-3 break-all font-mono text-[0.7rem] tracking-widest text-white/50">ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>
+        </div>
+      );
+    case "cubes":
+      return (
+        <div className="mt-3">
+          <CubeView heights={v.heights} tiltDeg={v.tiltDeg} periodSec={v.periodSec} />
         </div>
       );
     case "clues":

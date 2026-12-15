@@ -31,7 +31,8 @@ export type Visual =
   | { type: "matchsticks"; equation: string } // 성냥개비 식 (예: "6+4=3")
   | { type: "sequence"; items: string[] } // 숫자열 (마지막은 "?")
   | { type: "cipher"; text: string } // 암호문
-  | { type: "clues"; items: string[]; seats?: number }; // 단서 목록 (seats: 자리 수)
+  | { type: "clues"; items: string[]; seats?: number } // 단서 목록 (seats: 자리 수)
+  | { type: "cubes"; heights: number[][]; tiltDeg?: number; periodSec?: number }; // 도는 3D 큐브 더미 (heights: 기둥 높이 지도, 0 = 빈 칸)
 
 interface PuzzleBase {
   /** 고유 ID (힌트 사용 기록에 쓰여요. 바꾸지 마세요) */
@@ -47,6 +48,8 @@ interface PuzzleBase {
   /** 문제 내용 */
   question: string;
   visual?: Visual;
+  /** 제한 시간(초). 0 또는 생략 = 제한 없음. 시간이 다 되면 오답으로 세요 */
+  timeLimitSec?: number;
   /** 라이언의 힌트 (게임 전체에서 maxHints 번만 볼 수 있어요) */
   hint: string;
   /** 오답일 때 라이언의 말 (돌아가며 나와요) */
@@ -112,6 +115,8 @@ export interface GameData {
     resetBody: string;
     /** 기회가 1번 남았을 때 오답 창에 한 번 나오는 경고 */
     lastChanceWarning: string;
+    /** 제한 시간이 지났을 때 오답 창에 나오는 말 */
+    timeUp: string;
     /** 마지막 기회를 날렸을 때 오답 창 버튼 글씨 */
     gameOverButton: string;
   };

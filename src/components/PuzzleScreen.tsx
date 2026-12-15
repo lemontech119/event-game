@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Puzzle } from "@/data/types";
 import { config, cx, fill, normalize, texts } from "@/lib/engine";
 import { Assemble } from "./Assemble";
@@ -9,6 +9,28 @@ import { Maze } from "./Maze";
 import { VisualView } from "./Visuals";
 
 type Phase = "play" | "wrong" | "correct";
+
+/** 제한 시간 카운트다운 (풀이 중일 때만 렌더링 → 다시 풀 때마다 처음부터) */
+function Countdown({ limit, onTimeout }: { limit: number; onTimeout: () => void }) {
+  const [left, setLeft] = useState(limit);
+  const cb = useRef(onTimeout);
+  useEffect(() => {
+    cb.current = onTimeout;
+  });
+  useEffect(() => {
+    const end = Date.now() + limit * 1000;
+    const id = setInterval(() => {
+      const r = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setLeft(r);
+      if (r <= 0) {
+        clearInterval(id);
+        cb.current();
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [limit]);
+  return <p className={"mt-3 text-center text-sm font-bold " + (left <= 10 ? "text-cherry" : "text-ink/70")}>⏱ 남은 시간 {left}초</p>;
+}
 
 interface Props {
   puzzle: Puzzle;
@@ -49,8 +71,11 @@ export function PuzzleScreen({
   // 이번 오답이 마지막 기회였는지 / 기회가 1번 남았는지 (오답 창에 표시)
   const [fatal, setFatal] = useState(false);
   const [warn, setWarn] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const limit = puzzle.timeLimitSec ?? 0;
 
-  const result = (ok: boolean) => {
+  const result = (ok: boolean, timeout = false) => {
+    setTimedOut(timeout);
     if (ok) {
       setPhase("correct");
     } else {
@@ -94,6 +119,7 @@ export function PuzzleScreen({
         </div>
         <p className="whitespace-pre-line leading-relaxed text-ink">{puzzle.question}</p>
         {puzzle.visual && <VisualView v={puzzle.visual} />}
+        {limit > 0 && phase === "play" && <Countdown limit={limit} onTimeout={() => result(false, true)} />}
 
         <div className="mt-4">
           {puzzle.kind === "text" && (
@@ -221,7 +247,7 @@ export function PuzzleScreen({
               </>
             ) : (
               <>
-                <p className="mt-3 leading-relaxed text-ink">{wrongLine}</p>
+                <p className="mt-3 leading-relaxed text-ink">{timedOut ? texts.timeUp : wrongLine}</p>
                 {warn && (
                   <p className="mt-3 rounded-xl bg-cherry/10 px-3 py-2 text-sm font-bold text-cherry">💔 {texts.lastChanceWarning}</p>
                 )}
