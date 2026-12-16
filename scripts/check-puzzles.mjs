@@ -1,16 +1,73 @@
 import { readFileSync } from "node:fs";
 // 퍼즐 논리 검증 (node scripts/check-puzzles.mjs)
-const names = ["산타", "루돌프", "눈사람", "공주님", "라이언"];
-const perms = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
-const sols = perms(names).filter(
-  (p) =>
-    p[4] === "산타" &&
-    p.indexOf("공주님") === p.indexOf("라이언") + 1 &&
-    Math.abs(p.indexOf("루돌프") - p.indexOf("라이언")) > 1 &&
-    Math.abs(p.indexOf("눈사람") - p.indexOf("공주님")) > 1 &&
-    p.indexOf("루돌프") > p.indexOf("눈사람"),
-);
-console.log("seats:", sols.length, sols.map((s) => s.join(",")), "middle =", sols[0][2]);
+const gameAll = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
+const puzzleBlock = (id) => {
+  const i = gameAll.indexOf('id: "' + id + '"');
+  if (i < 0) throw new Error("puzzle " + id + " not found");
+  const j = gameAll.indexOf("note: {", i);
+  return gameAll.slice(i, j);
+};
+const answersOf = (id) => puzzleBlock(id).match(/answers:\s*\[([^\]]*)\]/)[1].match(/"([^"]*)"/g).map((x) => x.slice(1, -1));
+
+// ---------------------------------------------------------------
+// 🔄 장소 H 순환 숫자: 각 자리 숫자를 제곱해 더하고 1을 더하면 다음 숫자
+// ---------------------------------------------------------------
+{
+  const f = (n) => String(n).split("").reduce((a, d) => a + Number(d) * Number(d), 1);
+  const ring = ["6", "37", "59", "?", "51", "27", "54", "42", "21"];
+  const vis = puzzleBlock("p8-matchsticks").match(/type: "ring", items: (\[[^\]]*\])/)[1];
+  if (JSON.stringify(JSON.parse(vis)) !== JSON.stringify(ring)) throw new Error("H ring items differ from expected");
+  const seq = [6];
+  for (let i = 0; i < 9; i++) seq.push(f(seq[i]));
+  const answer = seq[3];
+  console.log("number cycle:", seq.join(" -> "), "| ? =", answer, "| game answers =", answersOf("p8-matchsticks").join("/"));
+  if (seq[9] !== 6) throw new Error("cycle does not return to 6");
+  for (let i = 0; i < ring.length; i++) {
+    const shown = ring[(i + 1) % ring.length];
+    if (shown !== "?" && Number(shown) !== seq[i + 1]) throw new Error("ring step " + ring[i] + " -> " + shown + " breaks the rule");
+    if (ring[i] !== "?" && f(Number(ring[i])) !== seq[i + 1]) throw new Error("rule mismatch at " + ring[i]);
+  }
+  if (answer !== 107 || !answersOf("p8-matchsticks").includes("107")) throw new Error("H answer must be 107");
+}
+
+// ---------------------------------------------------------------
+// 🎄 장소 I 트리 네모 세기: 트리 안의 직사각형 중 합이 25인 것
+// ---------------------------------------------------------------
+{
+  const rows = [[6], [7, 2, 3], [9, 1, 9, 3, 8], [3, 3, 2, 8, 5, 7, 6], [8], [7]];
+  if (JSON.stringify(rows.map((r) => r.length)) !== JSON.stringify([1, 3, 5, 7, 1, 1])) throw new Error("tree shape");
+  const cells = new Map();
+  rows.forEach((row, r) => {
+    const start = Math.floor((7 - row.length) / 2);
+    row.forEach((v, i) => cells.set(r + "," + (start + i), v));
+  });
+  const found = [];
+  let total = 0;
+  for (let r1 = 0; r1 < 6; r1++) for (let r2 = r1; r2 < 6; r2++) for (let c1 = 0; c1 < 7; c1++) for (let c2 = c1; c2 < 7; c2++) {
+    let ok = true, sum = 0;
+    const desc = [];
+    for (let r = r1; r <= r2 && ok; r++) {
+      const line = [];
+      for (let c = c1; c <= c2; c++) {
+        if (!cells.has(r + "," + c)) { ok = false; break; }
+        sum += cells.get(r + "," + c);
+        line.push(cells.get(r + "," + c));
+      }
+      desc.push(line.join("+"));
+    }
+    if (ok) { total++; if (sum === 25) found.push(desc.join(" / ")); }
+  }
+  console.log("tree rectangles:", total, "total | sum=25:", found.length, found, "| game answers =", answersOf("p9-seats").join("/"));
+  if (found.length !== 5) throw new Error("tree answer should be 5");
+  if (!answersOf("p9-seats").includes("5")) throw new Error("I answer must be 5");
+  // 컴포넌트가 쓰는 src/lib/tree.ts 의 데이터도 같은지
+  const treeSrc = readFileSync(new URL("../src/lib/tree.ts", import.meta.url), "utf8");
+  const tr = JSON.parse(treeSrc.match(/TREE_ROWS: number\[\]\[\] = (\[.*?\]);/)[1]);
+  if (JSON.stringify(tr) !== JSON.stringify(rows)) throw new Error("tree.ts rows differ");
+  if (!/TREE_TARGET = 25/.test(treeSrc)) throw new Error("tree target must be 25");
+  if (/type: "matchsticks"|성냥개비/.test(gameAll)) throw new Error("matchstick leftovers in game.ts");
+  if (/한 잔/.test(gameAll)) throw new Error("'한 잔' wording found");
+}
 
 // 케이크: 진실을 말하는 사람이 정확히 1명이고, 먹은 사람이 1명인 경우
 const who = "ABCDE";

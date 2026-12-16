@@ -32,10 +32,11 @@ export type Visual =
   | { type: "statements"; items: { who: string; text: string }[] } // 용의자 진술
   | { type: "scales"; rows: { left: string; right: string }[] } // 저울
   | { type: "shapeScales" } // 도형 저울 비밀번호 (장소 C)
-  | { type: "matchsticks"; equation: string } // 성냥개비 식 (예: "6+4=3")
   | { type: "sequence"; items: string[] } // 숫자열 (마지막은 "?")
   | { type: "cipher"; text: string } // 암호문
   | { type: "clues"; items: string[]; seats?: number } // 단서 목록 (seats: 자리 수)
+  | { type: "ring"; items: string[] } // 순환 숫자 원 (장소 H, "?" 가 빈칸)
+  | { type: "tree" } // 크리스마스 트리 네모 세기 (장소 I)
   | { type: "cubes"; heights: number[][]; tiltDeg?: number; periodSec?: number }; // 도는 3D 큐브 더미 (heights: 기둥 높이 지도, 0 = 빈 칸)
 
 interface PuzzleBase {
@@ -64,6 +65,8 @@ interface PuzzleBase {
   after: Line[];
   /** 틀렸을 때(정답 공개 뒤) 라이언의 대화. 없으면 after 의 첫 줄(축하)만 빼고 써요 */
   afterWrong?: Line[];
+  /** 정답을 맞혔을 때와 정답을 공개할 때 보여주는 설명 (규칙, 예시 등). 줄마다 한 줄씩 */
+  explain?: string[];
   /** 다음 장소를 알려주는 쪽지 (마지막 문제는 없음) */
   note?: NoteData;
 }
@@ -71,6 +74,8 @@ interface PuzzleBase {
 /** 글자 입력형 */
 export interface TextPuzzle extends PuzzleBase {
   kind: "text";
+  /** true 면 숫자 입력 키보드가 떠요 */
+  numeric?: boolean;
   /** 정답 목록 (띄어쓰기, 대소문자, 마침표 등은 무시하고 비교해요) */
   answers: string[];
   /** 틀렸을 때 보여줄 정답 글씨 (없으면 answers[0]) */

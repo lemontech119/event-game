@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import type { Visual } from "@/data/types";
 import { ShapeScales } from "./ShapeScales";
+import { NumberRing } from "./NumberRing";
+import { TreeCount } from "./TreeCount";
 
 // three.js 는 브라우저에서만 불러와요 (서버 렌더링 X)
 const CubeView = dynamic(() => import("./CubeView"), {
@@ -13,69 +15,6 @@ const CubeView = dynamic(() => import("./CubeView"), {
     </div>
   ),
 });
-
-// ---------- 성냥개비 (7-세그먼트) ----------
-const SEG: Record<string, string> = {
-  "0": "abcdef",
-  "1": "bc",
-  "2": "abdeg",
-  "3": "abcdg",
-  "4": "bcfg",
-  "5": "acdfg",
-  "6": "acdefg",
-  "7": "abc",
-  "8": "abcdefg",
-  "9": "abcdfg",
-};
-// [x, y, width, height] (숫자 한 칸 = 56 x 100)
-const GEO: Record<string, [number, number, number, number]> = {
-  a: [10, 2, 36, 8],
-  d: [10, 90, 36, 8],
-  g: [10, 46, 36, 8],
-  f: [2, 10, 8, 36],
-  b: [46, 10, 8, 36],
-  e: [2, 54, 8, 36],
-  c: [46, 54, 8, 36],
-};
-
-function Stick({ r }: { r: [number, number, number, number] }) {
-  const [x, y, w, h] = r;
-  const horizontal = w > h;
-  return (
-    <g>
-      <rect x={x} y={y} width={w} height={h} rx={4} fill="#e2b06c" stroke="#a9733a" strokeWidth={1} />
-      <circle cx={horizontal ? x + 5 : x + w / 2} cy={horizontal ? y + h / 2 : y + 5} r={5} fill="#d63a2f" />
-    </g>
-  );
-}
-
-function Matchsticks({ equation }: { equation: string }) {
-  const chars = Array.from(equation);
-  const width = chars.length * 70 - 14;
-  return (
-    <svg viewBox={"0 0 " + width + " 100"} className="mx-auto h-24 w-full max-w-xs" role="img" aria-label={"성냥개비 식 " + equation}>
-      {chars.map((ch, i) => {
-        const sticks: [number, number, number, number][] = [];
-        if (SEG[ch]) {
-          Array.from(SEG[ch]).forEach((s) => sticks.push(GEO[s]));
-        } else if (ch === "+") {
-          sticks.push([12, 46, 32, 8], [24, 30, 8, 40]);
-        } else if (ch === "-") {
-          sticks.push([12, 46, 32, 8]);
-        } else if (ch === "=") {
-          sticks.push([12, 34, 32, 8], [12, 58, 32, 8]);
-        }
-        return (
-          <g key={i} transform={"translate(" + i * 70 + ",0)"}>
-            {sticks.map((r, j) => (
-              <Stick key={j} r={r} />
-            ))}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
 
 // ---------- 나머지 그림들 ----------
 export function VisualView({ v }: { v: Visual }) {
@@ -107,12 +46,6 @@ export function VisualView({ v }: { v: Visual }) {
           ))}
         </div>
       );
-    case "matchsticks":
-      return (
-        <div className="mt-3 rounded-2xl bg-[#3b2a22] px-3 py-4 shadow-inner">
-          <Matchsticks equation={v.equation} />
-        </div>
-      );
     case "sequence":
       return (
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -136,6 +69,10 @@ export function VisualView({ v }: { v: Visual }) {
           <p className="mt-3 break-all font-mono text-[0.7rem] tracking-widest text-white/50">ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>
         </div>
       );
+    case "ring":
+      return <NumberRing items={v.items} />;
+    case "tree":
+      return <TreeCount />;
     case "cubes":
       return (
         <div className="mt-3">

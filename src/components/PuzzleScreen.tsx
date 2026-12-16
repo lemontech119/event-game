@@ -8,6 +8,7 @@ import { Lion } from "./Lion";
 import { LockAnswer, ShapeLock } from "./ShapeLock";
 import { lockFeedback, type LockShape } from "@/lib/lock";
 import { VisualView } from "./Visuals";
+import { TreeCount } from "./TreeCount";
 
 /** play: 푸는 중 / correct: 정답 / wrong: 오답(정답 공개, 다음으로) / retry: 마지막 퍼즐 조각 순서 틀림(다시 시도) */
 type Phase = "play" | "correct" | "wrong" | "retry";
@@ -148,6 +149,7 @@ export function PuzzleScreen({
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 placeholder={puzzle.placeholder ?? "정답을 입력해줘"}
+                inputMode={puzzle.numeric ? "numeric" : undefined}
                 autoComplete="off"
                 autoCapitalize="none"
                 enterKeyHint="done"
@@ -256,9 +258,9 @@ export function PuzzleScreen({
       )}
 
       {phase !== "play" && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4">
-          <div className={cx("w-full max-w-md rounded-3xl bg-white p-5 text-center shadow-2xl", phase === "correct" ? "animate-pop" : "animate-shake")}>
-            <div className="mx-auto w-40 rounded-3xl bg-paper p-1">
+        <div className="fixed inset-0 z-40 flex items-end justify-center overflow-y-auto bg-black/40 p-4">
+          <div className={cx("max-h-[94dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 text-center shadow-2xl", phase === "correct" ? "animate-pop" : "animate-shake")}>
+            <div className={cx("mx-auto rounded-3xl bg-paper p-1", puzzle.visual?.type === "tree" ? "w-24" : "w-40")}>
               <Lion mood={phase === "correct" ? "correct" : "wrong"} className="h-auto w-full" />
             </div>
             {phase === "correct" && (
@@ -269,6 +271,14 @@ export function PuzzleScreen({
                     🧩 비밀 조각 획득! <span className="text-xs text-ink/60">(장소 {String.fromCharCode(65 + index)})</span>
                   </p>
                 )}
+                {puzzle.explain && (
+                  <div className="mt-2 rounded-xl bg-pine/10 px-3 py-2 text-left text-sm leading-relaxed text-ink">
+                    {puzzle.explain.map((t, i) => (
+                      <p key={i}>{t}</p>
+                    ))}
+                  </div>
+                )}
+                {puzzle.visual?.type === "tree" && <TreeCount reveal />}
                 <button type="button" onClick={onSolved} className="mt-4 w-full rounded-full bg-cherry py-3 text-lg font-bold text-white shadow">
                   계속하기
                 </button>
@@ -285,6 +295,14 @@ export function PuzzleScreen({
                   {texts.answerReveal.split("{answer}")[1]}
                 </div>
                 <p className="mt-2 text-sm leading-relaxed text-ink/70">{comfort}</p>
+                {puzzle.explain && (
+                  <div className="mt-2 rounded-xl bg-pine/10 px-3 py-2 text-left text-sm leading-relaxed text-ink">
+                    {puzzle.explain.map((t, i) => (
+                      <p key={i}>{t}</p>
+                    ))}
+                  </div>
+                )}
+                {puzzle.visual?.type === "tree" && <TreeCount reveal />}
                 <button type="button" onClick={onSolved} className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow">
                   {texts.wrongNext}
                 </button>
