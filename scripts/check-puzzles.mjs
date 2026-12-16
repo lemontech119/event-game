@@ -226,32 +226,84 @@ if (worst.f < 0.1) throw new Error("some column top is almost never visible (unf
 }
 
 // ---------------------------------------------------------------
-// 🎁 엔딩 단계 검증: 틀린 문제 수(0~9)를 빈틈/겹침 없이 덮는지, 선물 위치가 충분히 긴지
+// ---------------------------------------------------------------
+// 🔢 장소 J 6×6 스도쿠 검증 (규칙, 주어진 숫자, 정답이 하나뿐인지, 힌트가 맞는지)
+// ---------------------------------------------------------------
+{
+  const src = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
+  const jb = src.slice(src.indexOf('kind: "sudoku"'));
+  const nums = (key) => JSON.parse(jb.match(new RegExp(key + ":\\s*(\\[[\\s\\S]*?\\])"))[1].replace(/\s+/g, "").replace(/,\]/g, "]"));
+  const givens = nums("givens");
+  const solution = nums("solution");
+  const rows = (a) => [0, 1, 2, 3, 4, 5].map((r) => a.slice(r * 6, r * 6 + 6).join(" ")).join(" | ");
+  const valid = (g) => {
+    const ok = (arr) => arr.slice().sort().join("") === "123456";
+    for (let r = 0; r < 6; r++) if (!ok(g.slice(r * 6, r * 6 + 6))) return false;
+    for (let c = 0; c < 6; c++) if (!ok([0, 1, 2, 3, 4, 5].map((r) => g[r * 6 + c]))) return false;
+    for (let b = 0; b < 6; b++) {
+      const br = Math.floor(b / 2) * 2, bc = (b % 2) * 3, arr = [];
+      for (let x = 0; x < 2; x++) for (let y = 0; y < 3; y++) arr.push(g[(br + x) * 6 + bc + y]);
+      if (!ok(arr)) return false;
+    }
+    return true;
+  };
+  const countSolutions = (start, limit = 2) => {
+    const g = start.slice();
+    let cnt = 0;
+    const fits = (i, v) => {
+      const r = Math.floor(i / 6), c = i % 6;
+      for (let k = 0; k < 6; k++) if (g[r * 6 + k] === v || g[k * 6 + c] === v) return false;
+      const br = Math.floor(r / 2) * 2, bc = Math.floor(c / 3) * 3;
+      for (let x = 0; x < 2; x++) for (let y = 0; y < 3; y++) if (g[(br + x) * 6 + bc + y] === v) return false;
+      return true;
+    };
+    const go = () => {
+      const i = g.indexOf(0);
+      if (i < 0) { cnt++; return; }
+      for (let v = 1; v <= 6 && cnt < limit; v++) if (fits(i, v)) { g[i] = v; go(); g[i] = 0; }
+    };
+    go();
+    return cnt;
+  };
+  if (givens.length !== 36 || solution.length !== 36) throw new Error("sudoku grids must have 36 cells");
+  if (!valid(solution)) throw new Error("sudoku solution breaks the rules");
+  if (!givens.every((v, i) => v === 0 || v === solution[i])) throw new Error("sudoku givens do not match the solution");
+  const nGivens = givens.filter((v) => v !== 0).length;
+  const nSol = countSolutions(givens);
+  const topEmpty = givens.slice(0, 6).filter((v) => v === 0).length;
+  console.log("sudoku: givens =", nGivens, "| solutions =", nSol, "| top row empty cells =", topEmpty);
+  console.log("  givens:  ", rows(givens));
+  console.log("  solution:", rows(solution));
+  if (nSol !== 1) throw new Error("sudoku must have exactly one solution");
+  if (nGivens < 12 || nGivens > 14) throw new Error("sudoku should have 12~14 givens");
+  // 힌트 "맨 윗줄에서 빈칸이 하나뿐인 곳부터 채워봐!" 가 이 판에서 참인지
+  if (topEmpty !== 1) throw new Error("hint says the top row has exactly one empty cell, but it has " + topEmpty);
+}
+
+// ---------------------------------------------------------------
+// 🎁 엔딩 단계 검증: 틀린 문제 수(0~10)를 빈틈/겹침 없이 덮는지, 단계마다 gift 가 있는지
 // ---------------------------------------------------------------
 {
   const src = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
   const pz = src.slice(src.indexOf("puzzles: ["));
-  // 틀릴 수 있는 문제 = 글자 입력형 + 보기 선택형 + 모양 자물쇠 (조각 맞추기 J 는 틀릴 수 없음)
-  const failable = (pz.match(/kind: "(text|choice|lock)"/g) || []).length;
+  const kinds = [...pz.matchAll(/kind: "(\w+)"/g)].map((m) => m[1]);
+  if (kinds.length !== 10 || kinds[9] !== "sudoku") throw new Error("expected 10 puzzles with sudoku (J) last");
+  // 이제 10문제 모두 틀릴 수 있어요
+  const failable = kinds.filter((k) => ["text", "choice", "lock", "sudoku"].includes(k)).length;
   const eb = src.slice(src.indexOf("endings: ["), src.indexOf("puzzles: ["));
   const tiers = [...eb.matchAll(/minWrong:\s*(\d+),\s*maxWrong:\s*(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-  const locs = [...eb.matchAll(/finalLocation:\s*"([^"]*)"/g)].map((m) => m[1]);
+  const gifts = [...eb.matchAll(/gift:\s*"([^"]*)"/g)].map((m) => m[1]);
   console.log("endings: failable puzzles =", failable, "| tiers =", JSON.stringify(tiers));
-  if (tiers.length < 1 || locs.length !== tiers.length) throw new Error("each ending needs min/max and a finalLocation");
+  if (tiers.length < 1 || gifts.length !== tiers.length) throw new Error("each ending needs min/max and a gift");
   for (let w = 0; w <= failable; w++) {
     const hit = tiers.filter(([a, b]) => w >= a && w <= b).length;
     if (hit !== 1) throw new Error("wrong count " + w + " matches " + hit + " endings (must be exactly 1)");
   }
   if (tiers.some(([a, b]) => a > b || a < 0 || b > failable)) throw new Error("tier range out of 0.." + failable);
-  locs.forEach((l, i) => {
-    const n = Array.from(l.replace(/\s/g, "")).length;
-    console.log("  tier " + (i + 1) + " finalLocation chars =", n, n < 9 ? "⚠️ WARNING: 9글자 이상 추천 (placeholder 라면 괜찮아요)" : "ok");
-  });
-  // J(조각 맞추기): 조각은 문제 A~I 9개에 나뉘어요. 장소 글자 수가 9 이상이면 빈 조각 없이 나뉘어요 (짧아도 진행은 되지만 경고)
-  const kinds = [...pz.matchAll(/kind: "(\w+)"/g)].map((m) => m[1]);
-  if (kinds.length !== 10 || kinds[9] !== "assemble") throw new Error("expected 10 puzzles with assemble (J) last");
-  console.log("assemble(J): fragments split over puzzles A~I (" + (kinds.length - 1) + "), failable =", failable);
+  gifts.forEach((g, i) => console.log("  tier " + (i + 1) + " gift =", g));
+  if (/finalLocation|assemble/.test(src)) throw new Error("old fragment/finalLocation leftovers in game.ts");
   const confession = "사실 어젯밤의 나는… 처음부터 공주님이랑 같이 이 쪽지들을 따라가고 싶었던 것 같아.";
   if (!src.includes(confession)) throw new Error("confession line missing");
+  if (/한 잔/.test(src)) throw new Error("'한 잔' wording found");
   if (/maxWrong:\s*3,\s*\/\/ 💔|badEnding|lastChanceWarning/.test(src)) throw new Error("old bad ending leftovers in game.ts");
 }

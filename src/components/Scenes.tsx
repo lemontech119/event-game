@@ -89,41 +89,54 @@ export function NoteScene({ note, onNext }: { note: NoteData; onNext: () => void
   );
 }
 
-function WrongBadge({ n }: { n: number }) {
-  return (
-    <p className="rounded-full bg-white/80 px-4 py-1 text-sm font-bold text-cherry shadow-sm">틀린 문제 {n}개</p>
-  );
-}
-
-interface EndingProps {
+export function GiftNoteScene({
+  ending,
+  no,
+  total,
+  correct,
+  totalPuzzles,
+  onNext,
+}: {
   ending: Ending;
-  wrongCount: number;
-}
-
-export function RevealScene({ ending, no, total, wrongCount, onNext }: EndingProps & { no: number; total: number; onNext: () => void }) {
+  no: number;
+  total: number;
+  correct: number;
+  totalPuzzles: number;
+  onNext: () => void;
+}) {
   return (
-    <Tap onTap={onNext} className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-6 py-10 text-center">
-      <p className="animate-fade font-hand text-xl text-pine">
-        ENDING {no}/{total}
+    <Tap onTap={onNext} className="relative z-10 flex flex-1 flex-col items-center justify-center gap-4 px-5 py-8 text-center">
+      <p className="animate-fade font-hand text-lg text-pine">
+        🎄 선물 쪽지 · ENDING {no}/{total}
       </p>
-      <p className="animate-fade font-hand text-3xl font-bold text-cherry">{ending.title}</p>
-      <WrongBadge n={wrongCount} />
-      <p className="font-hand animate-fade text-3xl text-pine">🎁 선물은 바로 여기!</p>
-      <div className="animate-pop rounded-3xl border-4 border-dashed border-cherry bg-paper px-6 py-10 shadow-2xl">
-        <p className="font-hand text-4xl font-bold leading-snug text-cherry">{ending.finalLocation}</p>
+      <div className="note-paper animate-drop relative w-full max-w-sm -rotate-1 rounded-sm px-6 pb-8 pt-10 text-center shadow-2xl">
+        <span className="absolute -top-3 left-1/2 h-6 w-24 -translate-x-1/2 rotate-3 bg-gold/70" />
+        <p className="absolute right-3 top-2 text-xl" aria-hidden>
+          🎁
+        </p>
+        <p className="font-hand text-3xl font-bold leading-snug text-ink">
+          공주님, {totalPuzzles}문제 중에 {correct}문제 맞혔어!
+        </p>
+        <p className="font-hand mt-5 text-3xl font-bold text-cherry">{ending.title}</p>
+        <div className="mt-6 rounded-2xl border-2 border-dashed border-cherry/60 bg-white/70 px-4 py-4">
+          <p className="font-hand whitespace-pre-line text-2xl leading-relaxed text-ink">🎁 {ending.gift}</p>
+        </div>
+        <p className="font-hand mt-6 text-right text-2xl text-ink/80">- 라이언이 🦁</p>
       </div>
       <p className="animate-blink text-sm text-ink/60">탭해서 계속 ▼</p>
     </Tap>
   );
 }
 
-export function LetterScene({ ending, wrongCount, onReset }: EndingProps & { onReset: () => void }) {
+export function LetterScene({ ending, correct, totalPuzzles, onReset }: { ending: Ending; correct: number; totalPuzzles: number; onReset: () => void }) {
   return (
     <div className="relative z-10 flex flex-1 flex-col items-center gap-5 px-5 py-8 text-center">
       <div className="animate-float w-44 rounded-[2rem] bg-paper p-2 shadow-xl ring-4 ring-white/80">
         <Lion mood="finale" className="h-auto w-full" />
       </div>
-      <WrongBadge n={wrongCount} />
+      <p className="rounded-full bg-white/80 px-4 py-1 text-sm font-bold text-pine shadow-sm">
+        {totalPuzzles}문제 중에 {correct}문제 맞혔어!
+      </p>
       <div className="note-paper w-full rounded-sm px-6 py-8 text-left shadow-2xl">
         <p className="font-hand whitespace-pre-line text-2xl leading-relaxed text-ink">{ending.finalMessage}</p>
       </div>

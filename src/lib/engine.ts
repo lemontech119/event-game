@@ -40,25 +40,6 @@ export function endingFor(wrong: number): Ending {
   return endings[endingIndexFor(wrong)];
 }
 
-/** 선물 위치의 글자(띄어쓰기 제외)를 문제 1~9 에 나눠주는 조각 */
-export function fragmentsOf(location: string): string[] {
-  const chars = Array.from(location.replace(/\s/g, ""));
-  const n = LAST;
-  const base = Math.floor(chars.length / n);
-  const extra = chars.length % n;
-  const out: string[] = [];
-  let p = 0;
-  for (let i = 0; i < n; i++) {
-    const size = base + (i < extra ? 1 : 0);
-    out.push(chars.slice(p, p + size).join(""));
-    p += size;
-  }
-  return out;
-}
-export function compactLocation(location: string): string {
-  return location.replace(/\s/g, "");
-}
-
 // ---------------------------------------------------------------
 // 진행 순서(스텝) 만들기
 // ---------------------------------------------------------------
@@ -70,7 +51,7 @@ type Body =
   | { k: "endingTalk" }
   | { k: "note"; note: NoteData }
   | { k: "puzzle"; i: number }
-  | { k: "reveal" }
+  | { k: "giftNote" }
   | { k: "letter" };
 /** pi: 지금 관련된 문제 번호, solved: 지금까지 지나온 문제 수 */
 export type Step = Body & { pi: number; solved: number };
@@ -85,12 +66,13 @@ function buildSteps(): Step[] {
   add(0, 0, { k: "talk", lines: backstory.afterStartNote });
   puzzles.forEach((p, i) => {
     add(i, i, { k: "puzzle", i });
-    if (i === LAST) add(i, i + 1, { k: "talk", lines: [...p.after, ...backstory.endingLines] });
-    else add(i, i + 1, { k: "talk", lines: p.after, afterOf: i });
+    add(i, i + 1, { k: "talk", lines: p.after, afterOf: i });
     if (i < LAST && p.note) add(i + 1, i + 1, { k: "note", note: p.note });
   });
+  // 마지막 문제 뒤: 공통 고백 대사 + 단계별 대사 → 선물 쪽지 → 편지
+  add(LAST, puzzles.length, { k: "talk", lines: backstory.endingLines });
   add(LAST, puzzles.length, { k: "endingTalk" });
-  add(LAST, puzzles.length, { k: "reveal" });
+  add(LAST, puzzles.length, { k: "giftNote" });
   add(LAST, puzzles.length, { k: "letter" });
   return s;
 }
@@ -116,8 +98,10 @@ export interface Progress {
   wrong: string[];
   /** 모양 자물쇠(장소 G)에서 지금까지 확인한 시도들 (새로고침해도 남아요) */
   lockTries: LockShape[][];
+  /** 마지막 스도쿠(장소 J)에 채운 숫자 36칸 (0 = 빈칸, 주어진 숫자 포함). 새로고침해도 남아요 */
+  sudoku: number[];
 }
-export const EMPTY: Progress = { v: 2, step: 0, hintsUsed: [], wrong: [], lockTries: [] };
+export const EMPTY: Progress = { v: 2, step: 0, hintsUsed: [], wrong: [], lockTries: [], sudoku: [] };
 export const SSR = "__ssr__";
 
 export function parseProgress(raw: string): Progress {
@@ -134,6 +118,12 @@ export function parseProgress(raw: string): Progress {
           .filter((t): t is LockShape[] => Array.isArray(t) && t.length === slots && t.every((x) => LOCK_SHAPES.includes(x as LockShape)))
           .slice(0, maxTries)
       : [];
+    const sdk = puzzles.find((p) => p.kind === "sudoku");
+    const rawSdk = (o as { sudoku?: unknown }).sudoku;
+    const sudoku: number[] =
+      sdk && sdk.kind === "sudoku" && Array.isArray(rawSdk) && rawSdk.length === 36 && rawSdk.every((x) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 6)
+        ? (rawSdk as number[]).map((x, i) => (sdk.givens[i] !== 0 ? sdk.givens[i] : x))
+        : [];
     const ids2 = (x: unknown): string[] =>
       Array.isArray(x) ? Array.from(new Set(x.filter((v): v is string => typeof v === "string" && ids.has(v)))) : [];
     return {
@@ -142,6 +132,7 @@ export function parseProgress(raw: string): Progress {
       hintsUsed: ids2(o.hintsUsed).slice(0, config.maxHints),
       wrong: ids2(o.wrong),
       lockTries,
+      sudoku,
     };
   } catch {
     return EMPTY;

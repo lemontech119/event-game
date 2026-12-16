@@ -10,7 +10,6 @@ import {
   endingFor,
   endingIndexFor,
   endings,
-  fragmentsOf,
   getServerSnapshot,
   getSnapshot,
   parseProgress,
@@ -22,7 +21,7 @@ import {
 import { Hud } from "./Hud";
 import { LionPreload } from "./Lion";
 import { PuzzleScreen } from "./PuzzleScreen";
-import { DateScene, LetterScene, NoteScene, RevealScene, TalkScene, TitleScene } from "./Scenes";
+import { DateScene, GiftNoteScene, LetterScene, NoteScene, TalkScene, TitleScene } from "./Scenes";
 import { Snow } from "./Snow";
 
 export default function Game() {
@@ -87,8 +86,9 @@ export default function Game() {
             onWrong={() => {
               if (!progress.wrong.includes(p.id)) writeProgress({ ...progress, wrong: [...progress.wrong, p.id] });
             }}
-            location={ending.finalLocation}
             lockTries={progress.lockTries}
+            sudoku={progress.sudoku}
+            onSudoku={(grid) => writeProgress({ ...progress, sudoku: grid })}
             onLockTries={(tries, failed) => {
               const wrong = failed && !progress.wrong.includes(p.id) ? [...progress.wrong, p.id] : progress.wrong;
               writeProgress({ ...progress, lockTries: tries, wrong });
@@ -97,18 +97,26 @@ export default function Game() {
         );
         break;
       }
-      case "reveal":
-        scene = <RevealScene key={stepNo} ending={ending} no={endingNo + 1} total={endings.length} wrongCount={wrongCount} onNext={next} />;
+      case "giftNote":
+        scene = (
+          <GiftNoteScene
+            key={stepNo}
+            ending={ending}
+            no={endingNo + 1}
+            total={endings.length}
+            correct={puzzles.length - wrongCount}
+            totalPuzzles={puzzles.length}
+            onNext={next}
+          />
+        );
         break;
       case "letter":
-        scene = <LetterScene key={stepNo} ending={ending} wrongCount={wrongCount} onReset={reset} />;
+        scene = <LetterScene key={stepNo} ending={ending} correct={puzzles.length - wrongCount} totalPuzzles={puzzles.length} onReset={reset} />;
         break;
     }
   }
 
   const showHud = raw !== SSR && stepNo >= 2;
-  // 마지막 문제부터는 엔딩 단계가 정해져서 조각의 글자가 보여요
-  const letters = step.pi === puzzles.length - 1 ? fragmentsOf(ending.finalLocation) : null;
 
   return (
     <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#fff3dc] to-[#ffe4d0] text-ink shadow-xl">
@@ -118,11 +126,9 @@ export default function Game() {
         <Hud
           place={puzzles[step.pi].place}
           no={step.pi + 1}
-          solved={step.solved}
           hintsLeft={hintsLeft}
           maxHints={config.maxHints}
           wrongCount={wrongCount}
-          letters={letters}
           onMenu={() => setMenu(true)}
         />
       )}

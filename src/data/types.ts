@@ -102,12 +102,16 @@ export interface LockPuzzle extends PuzzleBase {
   answer: LockShape[];
 }
 
-/** 마지막 문제: 모은 조각을 장소 순서대로 이어붙이기 (정답은 finalLocation 에서 자동 계산) */
-export interface AssemblePuzzle extends PuzzleBase {
-  kind: "assemble";
+/** 마지막 문제: 6×6 스도쿠 (박스 = 2줄 × 3칸). 0 = 빈칸 */
+export interface SudokuPuzzle extends PuzzleBase {
+  kind: "sudoku";
+  /** 처음 주어지는 숫자 36칸 (줄 순서대로) */
+  givens: number[];
+  /** ✅ 정답 36칸 */
+  solution: number[];
 }
 
-export type Puzzle = TextPuzzle | ChoicePuzzle | LockPuzzle | AssemblePuzzle;
+export type Puzzle = TextPuzzle | ChoicePuzzle | LockPuzzle | SudokuPuzzle;
 
 /** 틀린 문제 수에 따라 나뉘는 엔딩 한 단계 */
 export interface Ending {
@@ -119,8 +123,8 @@ export interface Ending {
   title: string;
   /** 공통 고백 대사 뒤에 나오는 라이언의 단계별 대사 */
   lines: Line[];
-  /** 이 단계의 선물 위치 (띄어쓰기 제외 9글자 이상 추천. 마지막 퍼즐의 조각이 여기서 나와요) */
-  finalLocation: string;
+  /** ✅ 이 단계의 선물 (선물 쪽지에 "🎁 ..." 로 나와요) */
+  gift: string;
   /** 이 단계의 엔딩 편지. 줄바꿈은 \n */
   finalMessage: string;
 }
@@ -164,7 +168,7 @@ export interface GameData {
     /** 마지막 문제를 푼 뒤 모든 엔딩에 공통으로 나오는 대사 (사건의 진짜 원인 + 정해진 고백 대사) */
     endingLines: Line[];
   };
-  /** 틀린 문제 수에 따른 엔딩 단계 (0~9 를 빈틈/겹침 없이 나눠야 해요) */
+  /** 틀린 문제 수에 따른 엔딩 단계 (0~10 을 빈틈/겹침 없이 나눠야 해요) */
   endings: Ending[];
   puzzles: Puzzle[];
 }

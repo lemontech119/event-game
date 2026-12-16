@@ -3,15 +3,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Puzzle } from "@/data/types";
 import { answerText, config, cx, fill, normalize, texts } from "@/lib/engine";
-import { Assemble } from "./Assemble";
+import { Sudoku, SudokuSolution } from "./Sudoku";
 import { Lion } from "./Lion";
 import { LockAnswer, ShapeLock } from "./ShapeLock";
 import { lockFeedback, type LockShape } from "@/lib/lock";
 import { VisualView } from "./Visuals";
 import { TreeCount } from "./TreeCount";
 
-/** play: 푸는 중 / correct: 정답 / wrong: 오답(정답 공개, 다음으로) / retry: 마지막 퍼즐 조각 순서 틀림(다시 시도) */
-type Phase = "play" | "correct" | "wrong" | "retry";
+/** play: 푸는 중 / correct: 정답 / wrong: 오답(정답 공개, 다음으로) */
+type Phase = "play" | "correct" | "wrong";
 
 /** 제한 시간 카운트다운 (풀이 중일 때만 렌더링 → 다시 풀 때마다 처음부터) */
 function Countdown({ limit, onTimeout }: { limit: number; onTimeout: () => void }) {
@@ -48,12 +48,13 @@ interface Props {
   alreadyWrong: boolean;
   /** 이번에 틀렸다고 저장 */
   onWrong: () => void;
-  /** 마지막 퍼즐에서 쓰는, 이번 엔딩 단계의 선물 위치 */
-  location: string;
   /** 모양 자물쇠의 저장된 시도 기록 */
   lockTries: LockShape[][];
   /** 모양 자물쇠 시도 기록 저장 (failed = 이번 시도로 기회를 다 씀) */
   onLockTries: (tries: LockShape[][], failed: boolean) => void;
+  /** 마지막 스도쿠에 채운 숫자 (저장된 값, 없으면 빈 배열) */
+  sudoku: number[];
+  onSudoku: (grid: number[]) => void;
 }
 
 /** 처음 보여줄 상태 (새로고침해도 결과가 유지되게 저장된 기록으로 판단) */
@@ -76,30 +77,29 @@ export function PuzzleScreen({
   onSolved,
   alreadyWrong,
   onWrong,
-  location,
   lockTries,
   onLockTries,
+  sudoku,
+  onSudoku,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => initialPhase(puzzle, alreadyWrong, lockTries));
   const [askHint, setAskHint] = useState(false);
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [timedOut, setTimedOut] = useState(false);
-  const [retries, setRetries] = useState(0);
   const limit = puzzle.timeLimitSec ?? 0;
-  // 틀릴 수 있는 문제는 글자 입력형, 보기 선택형, 모양 자물쇠(기회 7번)예요. 조각 맞추기는 실패가 없어요.
-  const failable = puzzle.kind === "text" || puzzle.kind === "choice" || puzzle.kind === "lock";
+  // 모든 문제는 틀릴 수 있어요 (한 번만 제출). 모양 자물쇠는 기회 7번.
+  const failable = true;
+  const [selected, setSelected] = useState<number | null>(null);
+  const sudokuGrid = puzzle.kind === "sudoku" ? (sudoku.length === 36 ? sudoku : puzzle.givens) : [];
 
   const result = (ok: boolean, timeout = false) => {
     setTimedOut(timeout);
     if (ok) {
       setPhase("correct");
-    } else if (failable) {
+    } else {
       onWrong();
       setPhase("wrong");
-    } else {
-      setRetries((n) => n + 1);
-      setPhase("retry");
     }
   };
 
@@ -111,7 +111,7 @@ export function PuzzleScreen({
 
   const wrongLine =
     puzzle.wrongLines.length > 0
-      ? puzzle.wrongLines[(phase === "retry" ? Math.max(0, retries - 1) : index) % puzzle.wrongLines.length]
+      ? puzzle.wrongLines[index % puzzle.wrongLines.length]
       : "앗, 아닌가 봐! 다시 한번 해보자!";
   const comfort = texts.wrongComfort[index % texts.wrongComfort.length];
 
@@ -196,7 +196,16 @@ export function PuzzleScreen({
               onFailed={() => setPhase("wrong")}
             />
           )}
-          {puzzle.kind === "assemble" && <Assemble location={location} onResult={result} />}
+          {puzzle.kind === "sudoku" && (
+            <Sudoku
+              puzzle={puzzle}
+              grid={sudokuGrid}
+              selected={selected}
+              onSelect={setSelected}
+              onChange={onSudoku}
+              onSubmit={result}
+            />
+          )}
         </div>
       </section>
 
@@ -258,19 +267,14 @@ export function PuzzleScreen({
       )}
 
       {phase !== "play" && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center overflow-y-auto bg-black/40 p-4">
-          <div className={cx("max-h-[94dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 text-center shadow-2xl", phase === "correct" ? "animate-pop" : "animate-shake")}>
+        <div className="fixed inset-0 z-40 flex items-end justify-center overflow-y-auto bg-black/40 p-3">
+          <div className={cx("max-h-[96dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-4 text-center shadow-2xl", phase === "correct" ? "animate-pop" : "animate-shake")}>
             <div className={cx("mx-auto rounded-3xl bg-paper p-1", puzzle.visual?.type === "tree" ? "w-24" : "w-40")}>
               <Lion mood={phase === "correct" ? "correct" : "wrong"} className="h-auto w-full" />
             </div>
             {phase === "correct" && (
               <>
                 <p className="mt-3 text-xl font-bold text-pine">{puzzle.correctLine}</p>
-                {puzzle.kind !== "assemble" && (
-                  <p className="mt-2 rounded-xl bg-gold/30 px-3 py-2 text-ink">
-                    🧩 비밀 조각 획득! <span className="text-xs text-ink/60">(장소 {String.fromCharCode(65 + index)})</span>
-                  </p>
-                )}
                 {puzzle.explain && (
                   <div className="mt-2 rounded-xl bg-pine/10 px-3 py-2 text-left text-sm leading-relaxed text-ink">
                     {puzzle.explain.map((t, i) => (
@@ -290,10 +294,15 @@ export function PuzzleScreen({
                   {timedOut ? texts.timeUp : puzzle.kind === "lock" ? "앗, 기회를 다 썼네! 괜찮아, 정답을 알려줄게~" : wrongLine}
                 </p>
                 <div className="mt-2 rounded-xl bg-gold/30 px-3 py-2 text-ink">
-                  {texts.answerReveal.split("{answer}")[0]}
-                  {puzzle.kind === "lock" ? <LockAnswer answer={puzzle.answer} /> : <b className="text-cherry">{answerText(puzzle)}</b>}
-                  {texts.answerReveal.split("{answer}")[1]}
+                  {puzzle.kind === "sudoku" ? "정답은 이거야!" : texts.answerReveal.split("{answer}")[0]}
+                  {puzzle.kind === "lock" ? (
+                    <LockAnswer answer={puzzle.answer} />
+                  ) : puzzle.kind === "sudoku" ? null : (
+                    <b className="text-cherry">{answerText(puzzle)}</b>
+                  )}
+                  {puzzle.kind === "sudoku" ? null : texts.answerReveal.split("{answer}")[1]}
                 </div>
+                {puzzle.kind === "sudoku" && <SudokuSolution puzzle={puzzle} />}
                 <p className="mt-2 text-sm leading-relaxed text-ink/70">{comfort}</p>
                 {puzzle.explain && (
                   <div className="mt-2 rounded-xl bg-pine/10 px-3 py-2 text-left text-sm leading-relaxed text-ink">
@@ -305,14 +314,6 @@ export function PuzzleScreen({
                 {puzzle.visual?.type === "tree" && <TreeCount reveal />}
                 <button type="button" onClick={onSolved} className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow">
                   {texts.wrongNext}
-                </button>
-              </>
-            )}
-            {phase === "retry" && (
-              <>
-                <p className="mt-3 leading-relaxed text-ink">{wrongLine}</p>
-                <button type="button" onClick={() => setPhase("play")} className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow">
-                  다시 풀어볼게
                 </button>
               </>
             )}
