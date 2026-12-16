@@ -5,7 +5,8 @@ import type { Puzzle } from "@/data/types";
 import { answerText, config, cx, fill, normalize, texts } from "@/lib/engine";
 import { Assemble } from "./Assemble";
 import { Lion } from "./Lion";
-import { Maze } from "./Maze";
+import { LockAnswer, ShapeLock } from "./ShapeLock";
+import { lockFeedback, type LockShape } from "@/lib/lock";
 import { VisualView } from "./Visuals";
 
 /** play: 푸는 중 / correct: 정답 / wrong: 오답(정답 공개, 다음으로) / retry: 마지막 퍼즐 조각 순서 틀림(다시 시도) */
@@ -48,6 +49,20 @@ interface Props {
   onWrong: () => void;
   /** 마지막 퍼즐에서 쓰는, 이번 엔딩 단계의 선물 위치 */
   location: string;
+  /** 모양 자물쇠의 저장된 시도 기록 */
+  lockTries: LockShape[][];
+  /** 모양 자물쇠 시도 기록 저장 (failed = 이번 시도로 기회를 다 씀) */
+  onLockTries: (tries: LockShape[][], failed: boolean) => void;
+}
+
+/** 처음 보여줄 상태 (새로고침해도 결과가 유지되게 저장된 기록으로 판단) */
+function initialPhase(puzzle: Puzzle, alreadyWrong: boolean, lockTries: LockShape[][]): Phase {
+  if (alreadyWrong) return "wrong";
+  if (puzzle.kind === "lock") {
+    if (lockTries.some((t) => lockFeedback(t, puzzle.answer).exact === puzzle.slots)) return "correct";
+    if (lockTries.length >= puzzle.maxTries) return "wrong";
+  }
+  return "play";
 }
 
 export function PuzzleScreen({
@@ -61,16 +76,18 @@ export function PuzzleScreen({
   alreadyWrong,
   onWrong,
   location,
+  lockTries,
+  onLockTries,
 }: Props) {
-  const [phase, setPhase] = useState<Phase>(alreadyWrong ? "wrong" : "play");
+  const [phase, setPhase] = useState<Phase>(() => initialPhase(puzzle, alreadyWrong, lockTries));
   const [askHint, setAskHint] = useState(false);
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const [retries, setRetries] = useState(0);
   const limit = puzzle.timeLimitSec ?? 0;
-  // 틀려도 되는(= 한 번만 풀 수 있는) 문제는 글자 입력형과 보기 선택형이에요. 미로/조각 맞추기는 실패가 없어요.
-  const failable = puzzle.kind === "text" || puzzle.kind === "choice";
+  // 틀릴 수 있는 문제는 글자 입력형, 보기 선택형, 모양 자물쇠(기회 7번)예요. 조각 맞추기는 실패가 없어요.
+  const failable = puzzle.kind === "text" || puzzle.kind === "choice" || puzzle.kind === "lock";
 
   const result = (ok: boolean, timeout = false) => {
     setTimedOut(timeout);
@@ -115,7 +132,11 @@ export function PuzzleScreen({
             {index + 1}/{total} · {puzzle.title}
           </h2>
         </div>
-        {failable && <p className="mb-2 text-xs font-bold text-cherry">☝️ 기회는 딱 한 번! 신중하게~</p>}
+        {failable && (
+          <p className="mb-2 text-xs font-bold text-cherry">
+            {puzzle.kind === "lock" ? "🔒 기회는 " + puzzle.maxTries + "번! 잘 추리해봐~" : "☝️ 기회는 딱 한 번! 신중하게~"}
+          </p>
+        )}
         <p className="whitespace-pre-line leading-relaxed text-ink">{puzzle.question}</p>
         {puzzle.visual && <VisualView v={puzzle.visual} />}
         {limit > 0 && phase === "play" && <Countdown limit={limit} onTimeout={() => result(false, true)} />}
@@ -164,7 +185,15 @@ export function PuzzleScreen({
               </button>
             </div>
           )}
-          {puzzle.kind === "maze" && <Maze grid={puzzle.grid} onSolved={() => result(true)} />}
+          {puzzle.kind === "lock" && (
+            <ShapeLock
+              puzzle={puzzle}
+              tries={lockTries}
+              onTries={(t, failed) => onLockTries(t, failed)}
+              onSolved={() => setPhase("correct")}
+              onFailed={() => setPhase("wrong")}
+            />
+          )}
           {puzzle.kind === "assemble" && <Assemble location={location} onResult={result} />}
         </div>
       </section>
@@ -247,12 +276,14 @@ export function PuzzleScreen({
             )}
             {phase === "wrong" && (
               <>
-                <p className="mt-3 leading-relaxed text-ink">{timedOut ? texts.timeUp : wrongLine}</p>
-                <p className="mt-2 rounded-xl bg-gold/30 px-3 py-2 text-ink">
-                  {texts.answerReveal.split("{answer}")[0]}
-                  <b className="text-cherry">{answerText(puzzle)}</b>
-                  {texts.answerReveal.split("{answer}")[1]}
+                <p className="mt-3 leading-relaxed text-ink">
+                  {timedOut ? texts.timeUp : puzzle.kind === "lock" ? "앗, 기회를 다 썼네! 괜찮아, 정답을 알려줄게~" : wrongLine}
                 </p>
+                <div className="mt-2 rounded-xl bg-gold/30 px-3 py-2 text-ink">
+                  {texts.answerReveal.split("{answer}")[0]}
+                  {puzzle.kind === "lock" ? <LockAnswer answer={puzzle.answer} /> : <b className="text-cherry">{answerText(puzzle)}</b>}
+                  {texts.answerReveal.split("{answer}")[1]}
+                </div>
                 <p className="mt-2 text-sm leading-relaxed text-ink/70">{comfort}</p>
                 <button type="button" onClick={onSolved} className="mt-4 w-full rounded-full bg-gold py-3 text-lg font-bold text-ink shadow">
                   {texts.wrongNext}

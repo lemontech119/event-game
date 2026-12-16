@@ -88,6 +88,11 @@ export default function Game() {
               if (!progress.wrong.includes(p.id)) writeProgress({ ...progress, wrong: [...progress.wrong, p.id] });
             }}
             location={ending.finalLocation}
+            lockTries={progress.lockTries}
+            onLockTries={(tries, failed) => {
+              const wrong = failed && !progress.wrong.includes(p.id) ? [...progress.wrong, p.id] : progress.wrong;
+              writeProgress({ ...progress, lockTries: tries, wrong });
+            }}
           />
         );
         break;

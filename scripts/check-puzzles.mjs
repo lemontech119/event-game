@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // 퍼즐 논리 검증 (node scripts/check-puzzles.mjs)
 const names = ["산타", "루돌프", "눈사람", "공주님", "라이언"];
 const perms = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
@@ -35,27 +36,77 @@ console.log("sequence:", [2, 3, 5, 9, 17, 33].every((v, i, a) => !i || v === a[i
 const enc = (s, k) => [...s].map((c) => String.fromCharCode(((c.charCodeAt(0) - 65 + k) % 26) + 65)).join("");
 console.log("cipher:", enc("RUDOLPH", 3));
 
-// 미로 BFS
-const grid = ["S.#....", "..#.##.", "#...#..", "..###.#", "#...#..", "#.#...#", "..#.#.G"];
-const R = grid.length, C = grid[0].length;
-const q = [[0, 0, 0]], seen = new Set(["0,0"]);
-let dist = -1;
-while (q.length) {
-  const [r, c, d] = q.shift();
-  if (grid[r][c] === "G") { dist = d; break; }
-  for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const nr = r + dr, nc = c + dc;
-    if (nr < 0 || nc < 0 || nr >= R || nc >= C || grid[nr][nc] === "#" || seen.has(nr + "," + nc)) continue;
-    seen.add(nr + "," + nc);
-    q.push([nr, nc, d + 1]);
+// ---------------------------------------------------------------
+// 🔒 장소 G 모양 자물쇠 검증 (정답 길이 4, 모양, 기회 7번, 채점 함수의 중복 처리)
+// ---------------------------------------------------------------
+// src/lib/lock.ts 와 같은 채점 로직 (스크립트는 .ts 를 직접 못 읽어서 여기 복사해 두고, 아래에서 원본과 같은지 확인해요)
+const LOCK_SHAPES = ["circle", "triangle", "square", "star", "heart"];
+function lockFeedback(guess, answer) {
+  let exact = 0;
+  const gLeft = {}, aLeft = {};
+  for (let i = 0; i < answer.length; i++) {
+    if (guess[i] === answer[i]) exact++;
+    else {
+      gLeft[guess[i]] = (gLeft[guess[i]] ?? 0) + 1;
+      aLeft[answer[i]] = (aLeft[answer[i]] ?? 0) + 1;
+    }
+  }
+  let shape = 0;
+  for (const k of Object.keys(gLeft)) shape += Math.min(gLeft[k], aLeft[k] ?? 0);
+  return { exact, shape };
+}
+{
+  // lock.ts 의 채점 함수가 바뀌면 여기서 알려줘요
+  const lockSrc = readFileSync(new URL("../src/lib/lock.ts", import.meta.url), "utf8").replace(/\s+/g, " ");
+  for (const frag of ["if (guess[i] === answer[i]) exact++;", "shape += Math.min(gLeft[k], aLeft[k] ?? 0);"]) {
+    if (!lockSrc.includes(frag)) throw new Error("src/lib/lock.ts scoring changed; update the copy in check-puzzles.mjs: " + frag);
   }
 }
-console.log("maze shortest steps:", dist);
+{
+  const src = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
+  const g = src.slice(src.indexOf('kind: "lock"'));
+  const block = g.slice(0, g.indexOf("note:"));
+  const slots = Number(block.match(/slots:\s*(\d+)/)[1]);
+  const maxTries = Number(block.match(/maxTries:\s*(\d+)/)[1]);
+  const answer = JSON.parse(block.match(/answer:\s*(\[[^\]]*\])/)[1]);
+  console.log("shape lock: slots =", slots, "maxTries =", maxTries, "answer =", answer.join(","));
+  if (slots !== 4) throw new Error("lock slots must be 4");
+  if (answer.length !== 4) throw new Error("lock answer must have 4 shapes");
+  if (!answer.every((x) => LOCK_SHAPES.includes(x))) throw new Error("lock answer has an unknown shape");
+  if (maxTries !== 7) throw new Error("lock maxTries must be 7");
+  if (/kind: "maze"/.test(src)) throw new Error("maze puzzle still present");
+  // [추측, 정답, 기대: [exact, shape]] — 중복 모양 포함
+  const cases = [
+    [["heart", "star", "heart", "circle"], ["heart", "star", "heart", "circle"], [4, 0]],
+    [["circle", "triangle", "square", "star"], ["heart", "star", "heart", "circle"], [0, 2]],
+    [["heart", "heart", "circle", "square"], ["heart", "star", "heart", "circle"], [1, 2]],
+    [["heart", "heart", "heart", "heart"], ["heart", "star", "heart", "circle"], [2, 0]],
+    [["circle", "circle", "circle", "circle"], ["heart", "star", "heart", "circle"], [1, 0]],
+    [["circle", "heart", "star", "heart"], ["heart", "star", "heart", "circle"], [0, 4]],
+    [["star", "star", "star", "star"], ["heart", "star", "heart", "circle"], [1, 0]],
+    [["star", "heart", "circle", "heart"], ["heart", "star", "heart", "circle"], [0, 4]],
+    [["square", "square", "square", "square"], ["heart", "star", "heart", "circle"], [0, 0]],
+    [["heart", "star", "circle", "heart"], ["heart", "star", "heart", "circle"], [2, 2]],
+    [["circle", "circle", "heart", "heart"], ["circle", "heart", "circle", "heart"], [2, 2]],
+  ];
+  for (const [gss, ans, [e, sh]] of cases) {
+    const r = lockFeedback(gss, ans);
+    if (r.exact !== e || r.shape !== sh) throw new Error("lockFeedback " + gss + " vs " + ans + " = " + JSON.stringify(r) + ", expected " + [e, sh]);
+  }
+  // 모든 조합에서 대칭성과 범위 확인 (5^4 x 5^4)
+  const all = [];
+  for (let n = 0; n < 625; n++) all.push([0, 1, 2, 3].map((k) => LOCK_SHAPES[Math.floor(n / 5 ** k) % 5]));
+  for (const x of all) for (const y of all) {
+    const f1 = lockFeedback(x, y), f2 = lockFeedback(y, x);
+    if (f1.exact !== f2.exact || f1.shape !== f2.shape) throw new Error("lockFeedback not symmetric");
+    if (f1.exact + f1.shape > 4 || f1.exact < 0 || f1.shape < 0) throw new Error("lockFeedback out of range");
+  }
+  console.log("shape lock: feedback tests ok (" + cases.length + " cases incl. duplicates, symmetric over all 625x625 pairs)");
+}
 
 // ---------------------------------------------------------------
 // 🧊 장소 A 큐브 세기 검증 (game.ts 의 CUBE_HEIGHTS 를 읽어서 확인)
 // ---------------------------------------------------------------
-import { readFileSync } from "node:fs";
 const gameSrc = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
 const mapSrc = gameSrc.match(/const CUBE_HEIGHTS: number\[\]\[\] = (\[[\s\S]*?\n\]);/)[1].replace(/,(\s*[\]}])/g, "$1");
 const H = JSON.parse(mapSrc);
@@ -118,13 +169,13 @@ if (worst.f < 0.1) throw new Error("some column top is almost never visible (unf
 }
 
 // ---------------------------------------------------------------
-// 🎁 엔딩 단계 검증: 틀린 문제 수(0~8)를 빈틈/겹침 없이 덮는지, 선물 위치가 충분히 긴지
+// 🎁 엔딩 단계 검증: 틀린 문제 수(0~9)를 빈틈/겹침 없이 덮는지, 선물 위치가 충분히 긴지
 // ---------------------------------------------------------------
 {
   const src = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
   const pz = src.slice(src.indexOf("puzzles: ["));
-  // 틀릴 수 있는 문제 = 글자 입력형 + 보기 선택형 (미로, 조각 맞추기는 틀릴 수 없음)
-  const failable = (pz.match(/kind: "(text|choice)"/g) || []).length;
+  // 틀릴 수 있는 문제 = 글자 입력형 + 보기 선택형 + 모양 자물쇠 (조각 맞추기 J 는 틀릴 수 없음)
+  const failable = (pz.match(/kind: "(text|choice|lock)"/g) || []).length;
   const eb = src.slice(src.indexOf("endings: ["), src.indexOf("puzzles: ["));
   const tiers = [...eb.matchAll(/minWrong:\s*(\d+),\s*maxWrong:\s*(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
   const locs = [...eb.matchAll(/finalLocation:\s*"([^"]*)"/g)].map((m) => m[1]);
@@ -139,6 +190,10 @@ if (worst.f < 0.1) throw new Error("some column top is almost never visible (unf
     const n = Array.from(l.replace(/\s/g, "")).length;
     console.log("  tier " + (i + 1) + " finalLocation chars =", n, n < 9 ? "⚠️ WARNING: 9글자 이상 추천 (placeholder 라면 괜찮아요)" : "ok");
   });
+  // J(조각 맞추기): 조각은 문제 A~I 9개에 나뉘어요. 장소 글자 수가 9 이상이면 빈 조각 없이 나뉘어요 (짧아도 진행은 되지만 경고)
+  const kinds = [...pz.matchAll(/kind: "(\w+)"/g)].map((m) => m[1]);
+  if (kinds.length !== 10 || kinds[9] !== "assemble") throw new Error("expected 10 puzzles with assemble (J) last");
+  console.log("assemble(J): fragments split over puzzles A~I (" + (kinds.length - 1) + "), failable =", failable);
   const confession = "사실 어젯밤의 나는… 처음부터 공주님이랑 같이 이 쪽지들을 따라가고 싶었던 것 같아.";
   if (!src.includes(confession)) throw new Error("confession line missing");
   if (/maxWrong:\s*3,\s*\/\/ 💔|badEnding|lastChanceWarning/.test(src)) throw new Error("old bad ending leftovers in game.ts");

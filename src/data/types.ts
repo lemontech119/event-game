@@ -24,6 +24,9 @@ export interface NoteData {
   scribble?: string;
 }
 
+/** 모양 자물쇠에 쓰는 모양 */
+export type LockShape = "circle" | "triangle" | "square" | "star" | "heart";
+
 /** 문제에 같이 보여줄 그림/표 */
 export type Visual =
   | { type: "statements"; items: { who: string; text: string }[] } // 용의자 진술
@@ -83,10 +86,15 @@ export interface ChoicePuzzle extends PuzzleBase {
   answer: string;
 }
 
-/** 미로 (S=시작, G=도착, #=벽, .=길) */
-export interface MazePuzzle extends PuzzleBase {
-  kind: "maze";
-  grid: string[];
+/** 모양 자물쇠 (마스터마인드). 정해진 횟수 안에 모양 순서를 맞혀요 */
+export interface LockPuzzle extends PuzzleBase {
+  kind: "lock";
+  /** 칸 수 */
+  slots: number;
+  /** 기회 수. 이만큼 다 틀리면 이 문제는 "틀림"이 돼요 */
+  maxTries: number;
+  /** ✅ 정답 모양 순서 (여기서 바꿀 수 있어요): circle=동그라미, triangle=세모, square=네모, star=별, heart=하트 */
+  answer: LockShape[];
 }
 
 /** 마지막 문제: 모은 조각을 장소 순서대로 이어붙이기 (정답은 finalLocation 에서 자동 계산) */
@@ -94,7 +102,7 @@ export interface AssemblePuzzle extends PuzzleBase {
   kind: "assemble";
 }
 
-export type Puzzle = TextPuzzle | ChoicePuzzle | MazePuzzle | AssemblePuzzle;
+export type Puzzle = TextPuzzle | ChoicePuzzle | LockPuzzle | AssemblePuzzle;
 
 /** 틀린 문제 수에 따라 나뉘는 엔딩 한 단계 */
 export interface Ending {
@@ -151,7 +159,7 @@ export interface GameData {
     /** 마지막 문제를 푼 뒤 모든 엔딩에 공통으로 나오는 대사 (사건의 진짜 원인 + 정해진 고백 대사) */
     endingLines: Line[];
   };
-  /** 틀린 문제 수에 따른 엔딩 단계 (0~8 을 빈틈/겹침 없이 나눠야 해요) */
+  /** 틀린 문제 수에 따른 엔딩 단계 (0~9 를 빈틈/겹침 없이 나눠야 해요) */
   endings: Ending[];
   puzzles: Puzzle[];
 }

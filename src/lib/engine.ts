@@ -1,5 +1,6 @@
 import game from "@/data/game";
-import type { Ending, Line, NoteData, Puzzle } from "@/data/types";
+import type { Ending, Line, LockShape, NoteData, Puzzle } from "@/data/types";
+import { LOCK_SHAPES } from "./lock";
 
 export const config = game.config;
 export const texts = game.texts;
@@ -113,8 +114,10 @@ export interface Progress {
   hintsUsed: string[];
   /** 틀린 문제 id 목록 (엔딩 단계는 이 개수로 정해져요) */
   wrong: string[];
+  /** 모양 자물쇠(장소 G)에서 지금까지 확인한 시도들 (새로고침해도 남아요) */
+  lockTries: LockShape[][];
 }
-export const EMPTY: Progress = { v: 2, step: 0, hintsUsed: [], wrong: [] };
+export const EMPTY: Progress = { v: 2, step: 0, hintsUsed: [], wrong: [], lockTries: [] };
 export const SSR = "__ssr__";
 
 export function parseProgress(raw: string): Progress {
@@ -123,6 +126,14 @@ export function parseProgress(raw: string): Progress {
     // 예전(v1) 저장본: 저장 키가 바뀌어서 여기까지 오지 않지만, 혹시 와도 안전하게 불러와요
     const step = Number.isInteger(o.step) ? (o.step as number) : 0;
     const ids = new Set(puzzles.map((p) => p.id));
+    const lock = puzzles.find((p) => p.kind === "lock");
+    const maxTries = lock && lock.kind === "lock" ? lock.maxTries : 0;
+    const slots = lock && lock.kind === "lock" ? lock.slots : 0;
+    const lockTries: LockShape[][] = Array.isArray((o as { lockTries?: unknown }).lockTries)
+      ? ((o as { lockTries: unknown[] }).lockTries)
+          .filter((t): t is LockShape[] => Array.isArray(t) && t.length === slots && t.every((x) => LOCK_SHAPES.includes(x as LockShape)))
+          .slice(0, maxTries)
+      : [];
     const ids2 = (x: unknown): string[] =>
       Array.isArray(x) ? Array.from(new Set(x.filter((v): v is string => typeof v === "string" && ids.has(v)))) : [];
     return {
@@ -130,6 +141,7 @@ export function parseProgress(raw: string): Progress {
       step: Math.min(Math.max(step, 0), STEPS.length - 1),
       hintsUsed: ids2(o.hintsUsed).slice(0, config.maxHints),
       wrong: ids2(o.wrong),
+      lockTries,
     };
   } catch {
     return EMPTY;
