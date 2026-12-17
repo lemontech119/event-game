@@ -281,7 +281,7 @@ if (worst.f < 0.1) throw new Error("some column top is almost never visible (unf
 }
 
 // ---------------------------------------------------------------
-// 🎁 엔딩 단계 검증: 틀린 문제 수(0~10)를 빈틈/겹침 없이 덮는지, 단계마다 gift 가 있는지
+// 🎁 엔딩 단계 검증: 틀린 문제 수(0~10)를 빈틈/겹침 없이 덮는지
 // ---------------------------------------------------------------
 {
   const src = readFileSync(new URL("../src/data/game.ts", import.meta.url), "utf8");
@@ -292,15 +292,13 @@ if (worst.f < 0.1) throw new Error("some column top is almost never visible (unf
   const failable = kinds.filter((k) => ["text", "choice", "lock", "sudoku"].includes(k)).length;
   const eb = src.slice(src.indexOf("endings: ["), src.indexOf("puzzles: ["));
   const tiers = [...eb.matchAll(/minWrong:\s*(\d+),\s*maxWrong:\s*(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-  const gifts = [...eb.matchAll(/gift:\s*"([^"]*)"/g)].map((m) => m[1]);
   console.log("endings: failable puzzles =", failable, "| tiers =", JSON.stringify(tiers));
-  if (tiers.length < 1 || gifts.length !== tiers.length) throw new Error("each ending needs min/max and a gift");
+  if (tiers.length < 1) throw new Error("need at least one ending tier");
   for (let w = 0; w <= failable; w++) {
     const hit = tiers.filter(([a, b]) => w >= a && w <= b).length;
     if (hit !== 1) throw new Error("wrong count " + w + " matches " + hit + " endings (must be exactly 1)");
   }
   if (tiers.some(([a, b]) => a > b || a < 0 || b > failable)) throw new Error("tier range out of 0.." + failable);
-  gifts.forEach((g, i) => console.log("  tier " + (i + 1) + " gift =", g));
   if (/finalLocation|assemble/.test(src)) throw new Error("old fragment/finalLocation leftovers in game.ts");
   const confession = "사실 어젯밤의 나는… 처음부터 공주님이랑 같이 이 쪽지들을 따라가고 싶었던 것 같아.";
   if (!src.includes(confession)) throw new Error("confession line missing");

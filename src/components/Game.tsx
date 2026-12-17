@@ -21,7 +21,7 @@ import {
 import { Hud } from "./Hud";
 import { LionPreload } from "./Lion";
 import { PuzzleScreen } from "./PuzzleScreen";
-import { DateScene, GiftNoteScene, LetterScene, NoteScene, TalkScene, TitleScene } from "./Scenes";
+import { DateScene, NoteScene, ResultScene, TalkScene, TitleScene } from "./Scenes";
 import { Snow } from "./Snow";
 
 export default function Game() {
@@ -97,21 +97,18 @@ export default function Game() {
         );
         break;
       }
-      case "giftNote":
+      case "result":
         scene = (
-          <GiftNoteScene
+          <ResultScene
             key={stepNo}
             ending={ending}
             no={endingNo + 1}
             total={endings.length}
             correct={puzzles.length - wrongCount}
             totalPuzzles={puzzles.length}
-            onNext={next}
+            onReset={reset}
           />
         );
-        break;
-      case "letter":
-        scene = <LetterScene key={stepNo} ending={ending} correct={puzzles.length - wrongCount} totalPuzzles={puzzles.length} onReset={reset} />;
         break;
     }
   }

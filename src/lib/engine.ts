@@ -51,8 +51,7 @@ type Body =
   | { k: "endingTalk" }
   | { k: "note"; note: NoteData }
   | { k: "puzzle"; i: number }
-  | { k: "giftNote" }
-  | { k: "letter" };
+  | { k: "result" };
 /** pi: 지금 관련된 문제 번호, solved: 지금까지 지나온 문제 수 */
 export type Step = Body & { pi: number; solved: number };
 
@@ -69,11 +68,10 @@ function buildSteps(): Step[] {
     add(i, i + 1, { k: "talk", lines: p.after, afterOf: i });
     if (i < LAST && p.note) add(i + 1, i + 1, { k: "note", note: p.note });
   });
-  // 마지막 문제 뒤: 공통 고백 대사 + 단계별 대사 → 선물 쪽지 → 편지
+  // 마지막 문제 뒤: 공통 고백 대사 + 단계별 대사 → 맞힌 개수 결과(결말)
   add(LAST, puzzles.length, { k: "talk", lines: backstory.endingLines });
   add(LAST, puzzles.length, { k: "endingTalk" });
-  add(LAST, puzzles.length, { k: "giftNote" });
-  add(LAST, puzzles.length, { k: "letter" });
+  add(LAST, puzzles.length, { k: "result" });
   return s;
 }
 export const STEPS = buildSteps();

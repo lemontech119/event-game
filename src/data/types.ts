@@ -123,10 +123,6 @@ export interface Ending {
   title: string;
   /** 공통 고백 대사 뒤에 나오는 라이언의 단계별 대사 */
   lines: Line[];
-  /** ✅ 이 단계의 선물 (선물 쪽지에 "🎁 ..." 로 나와요) */
-  gift: string;
-  /** 이 단계의 엔딩 편지. 줄바꿈은 \n */
-  finalMessage: string;
 }
 
 export interface GameData {
