@@ -6,31 +6,6 @@ import { cx } from "@/lib/engine";
 /** 6×6 스도쿠. 박스 = 2줄 × 3칸 */
 export const SUDO_N = 6;
 
-/** 같은 줄/칸/박스 안에서 같은 숫자가 겹친 칸들 */
-export function sudokuConflicts(grid: number[]): Set<number> {
-  const bad = new Set<number>();
-  const groups: number[][] = [];
-  for (let r = 0; r < 6; r++) groups.push([0, 1, 2, 3, 4, 5].map((c) => r * 6 + c));
-  for (let c = 0; c < 6; c++) groups.push([0, 1, 2, 3, 4, 5].map((r) => r * 6 + c));
-  for (let b = 0; b < 6; b++) {
-    const br = Math.floor(b / 2) * 2;
-    const bc = (b % 2) * 3;
-    const g: number[] = [];
-    for (let a = 0; a < 2; a++) for (let k = 0; k < 3; k++) g.push((br + a) * 6 + bc + k);
-    groups.push(g);
-  }
-  for (const g of groups) {
-    for (let i = 0; i < g.length; i++)
-      for (let j = i + 1; j < g.length; j++) {
-        if (grid[g[i]] !== 0 && grid[g[i]] === grid[g[j]]) {
-          bad.add(g[i]);
-          bad.add(g[j]);
-        }
-      }
-  }
-  return bad;
-}
-
 interface Props {
   puzzle: SudokuPuzzle;
   /** 지금 칸 값 (36칸, 0 = 빈칸). 주어진 숫자 포함 */
@@ -43,7 +18,6 @@ interface Props {
 
 export function Sudoku({ puzzle, grid, selected, onSelect, onChange, onSubmit }: Props) {
   const given = puzzle.givens;
-  const bad = sudokuConflicts(grid);
   const full = grid.every((v) => v !== 0);
 
   const put = (v: number) => {
@@ -64,7 +38,6 @@ export function Sudoku({ puzzle, grid, selected, onSelect, onChange, onSubmit }:
             const c = i % 6;
             const isGiven = given[i] !== 0;
             const sel = selected === i;
-            const conflict = bad.has(i);
             // 박스 경계: 3칸마다 세로 굵은 선, 2줄마다 가로 굵은 선
             return (
               <button
@@ -80,7 +53,6 @@ export function Sudoku({ puzzle, grid, selected, onSelect, onChange, onSubmit }:
                   r % 2 === 1 && r !== 5 ? "border-b-[3px] border-b-pine" : "border-b",
                   isGiven ? "bg-[#f3e3c3] font-extrabold text-ink" : "bg-[#fffdf6] font-bold text-[#1d5fa8]",
                   sel && "bg-gold/50 ring-4 ring-inset ring-cherry",
-                  conflict && "bg-cherry/20 !text-cherry",
                 )}
               >
                 {v !== 0 ? v : ""}
