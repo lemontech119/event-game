@@ -87,7 +87,7 @@ export function PuzzleScreen({
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [timedOut, setTimedOut] = useState(false);
-  const limit = puzzle.timeLimitSec ?? 0;
+  const limit = puzzle.timeLimitSec ?? config.timeLimitSec;
   // 모든 문제는 틀릴 수 있어요 (한 번만 제출). 모양 자물쇠는 기회 7번.
   const failable = true;
   const [selected, setSelected] = useState<number | null>(null);

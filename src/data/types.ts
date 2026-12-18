@@ -131,6 +131,8 @@ export interface GameData {
     subtitle: string;
     date: string;
     /** 게임 전체에서 쓸 수 있는 힌트 횟수 */
+    /** 모든 문제 공통 제한 시간(초) */
+    timeLimitSec: number;
     maxHints: number;
     /** true 면 문제 화면에 "건너뛰기" 버튼이 보여요 (테스트용! 선물할 땐 false) */
     allowSkip: boolean;
