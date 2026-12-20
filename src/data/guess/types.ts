@@ -14,7 +14,7 @@ export interface HintItem {
   text: string;
 }
 
-export type Category = "food" | "object" | "animal" | "place" | "culture" | "character" | "concept" | "job";
+export type Category = "food" | "object" | "animal" | "place" | "culture" | "character" | "concept" | "idiom" | "country" | "company" | "job";
 
 export type Level = "easy" | "normal" | "hard";
 
@@ -27,7 +27,7 @@ export interface Question {
   answer: string;
   /** 정답으로 인정할 동의어·줄임말·외래어 표기 */
   aliases: string[];
-  /** 15장: troll 5 / vague 6 / decisive 4 */
+  /** 15장 — 쉬움: troll 6 / vague 7 / decisive 2, 보통·어려움: troll 6 / vague 6 / decisive 3 */
   hints: HintItem[];
   /** 정답 공개 때 한 줄 설명 (선택) */
   reveal?: string;

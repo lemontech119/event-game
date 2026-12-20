@@ -3,11 +3,15 @@
 import { questions, pickQuestions, shuffleHintIds, QUESTIONS_PER_GAME } from "../src/data/guess/questions.ts";
 
 const normalize = (s) => s.normalize("NFC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
-const TIERS = { troll: 5, vague: 6, decisive: 4 };
+const TIERS = {
+  easy: { troll: 6, vague: 7, decisive: 2 },
+  normal: { troll: 6, vague: 6, decisive: 3 },
+  hard: { troll: 6, vague: 6, decisive: 3 },
+};
 const errors = [];
 const fail = (q, msg) => errors.push(`${q.id} ${q.answer}: ${msg}`);
 
-if (questions.length !== 50) errors.push(`expected 50 questions, got ${questions.length}`);
+if (questions.length !== 65) errors.push(`expected 65 questions, got ${questions.length}`);
 
 const ids = new Set();
 const hintIds = new Set();
@@ -16,7 +20,7 @@ for (const q of questions) {
   if (ids.has(q.id)) fail(q, "duplicate question id");
   ids.add(q.id);
 
-  for (const [tier, n] of Object.entries(TIERS)) {
+  for (const [tier, n] of Object.entries(TIERS[q.level])) {
     const got = q.hints.filter((h) => h.tier === tier).length;
     if (got !== n) fail(q, `${tier} hints = ${got} (need ${n})`);
   }
@@ -55,8 +59,13 @@ for (let i = 0; i < 200; i++) {
     break;
   }
 }
-const order = shuffleHintIds(questions[0]);
-if (order.length !== 15 || new Set(order).size !== 15) errors.push("shuffleHintIds broken");
+for (const q of questions) {
+  const order = shuffleHintIds(q);
+  if (order.length !== 15 || new Set(order).size !== 15) {
+    errors.push(`shuffleHintIds broken for ${q.id}`);
+    break;
+  }
+}
 
 const count = (key) =>
   Object.entries(questions.reduce((m, q) => ({ ...m, [q[key]]: (m[q[key]] ?? 0) + 1 }), {}))

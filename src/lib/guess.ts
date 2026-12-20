@@ -173,6 +173,10 @@ export function parseState(raw: string): GameState {
       Array.isArray(o.results);
     if (!valid) return INITIAL;
     if (o.phase !== "title" && (o.questionOrder.length === 0 || o.questionIndex >= o.questionOrder.length)) return INITIAL;
+    if (o.phase === "playing") {
+      const hintIds = new Set(questionById(o.questionOrder[o.questionIndex]).hints.map((h) => h.id));
+      if (o.cardOrder.length !== hintIds.size || !o.cardOrder.every((id) => hintIds.has(id))) return INITIAL;
+    }
     return o;
   } catch {
     return INITIAL;
