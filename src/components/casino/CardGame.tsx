@@ -12,6 +12,8 @@ const SUITS = [
   { symbol: "♣", name: "클로버", color: "#1b1b1b" },
 ];
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+const DEALER_PIC = { idle: "/casino/card/dealer.png", cheer: "/casino/dealer/cheer.png", coins: "/casino/dealer/coins.png" } as const;
+const DEALER_SIZE = { idle: [420, 546], cheer: [420, 390], coins: [304, 420] } as const;
 const MULTIPLIER = 3;
 
 interface Card {
@@ -120,6 +122,10 @@ export function CardGame({ money, onMoney, onClose }: { money: number; onMoney: 
           ? "으윽… 맞히셨네요!! 😭"
           : `후후, 아쉽네요~ 정답은 ${SUITS[placed?.card.suit ?? 0].symbol} ${SUITS[placed?.card.suit ?? 0].name}! 😈`
         : (cur?.talk ?? "");
+  // 손님이 이기면 축하해 주고, 딜러가 이기면 금화를 쓸어 가요
+  const dealerMood = phase === "result" && outcome ? (outcome.won ? "cheer" : "coins") : "idle";
+  const dealerPic = DEALER_PIC[dealerMood];
+  const dealerSize = DEALER_SIZE[dealerMood];
   // 열수록 심장이 뛰는 느낌의 붉은 테두리
   const tension = phase === "deal" ? Math.max(0, step - 1) : 0;
 
@@ -148,10 +154,16 @@ export function CardGame({ money, onMoney, onClose }: { money: number; onMoney: 
         <div className="relative mt-3 aspect-video w-full overflow-hidden rounded-2xl ring-2 ring-gold/60">
           <Image src="/casino/card/table.jpg" alt="" fill sizes="(min-width: 640px) 768px, 448px" loading="eager" className="object-cover" />
 
+          <div className="hidden" aria-hidden="true">
+            {[DEALER_PIC.cheer, DEALER_PIC.coins].map((src) => (
+              <Image key={src} src={src} alt="" width={420} height={420} sizes="200px" loading="eager" />
+            ))}
+          </div>
+
           {/* 딜러 */}
           <div className="absolute left-1/2 top-[3%] w-[24%] -translate-x-1/2">
             <div className={cx(phase === "deal" && step >= 1 ? "" : "animate-float")}>
-              <Image src="/casino/card/dealer.png" alt="딜러 라이언" width={420} height={546} sizes="200px" loading="eager" className="h-auto w-full drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]" />
+              <Image src={dealerPic} alt="딜러 라이언" width={dealerSize[0]} height={dealerSize[1]} sizes="200px" loading="eager" className="h-auto w-full drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]" />
             </div>
           </div>
 

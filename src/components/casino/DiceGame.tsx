@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { cx } from "@/lib/engine";
 import { BetAmount } from "./BetAmount";
 
+const DEALER_PIC = { idle: "/casino/dice/dealer.png", cheer: "/casino/dealer/cheer.png", coins: "/casino/dealer/coins.png" } as const;
+const DEALER_SIZE = { idle: [420, 593], cheer: [420, 390], coins: [304, 420] } as const;
 const DICE = 3;
 const MULTIPLIER = 2;
 
@@ -192,6 +194,11 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
                 ? "비겼네요! 본전이에요 🤝"
                 : "제가 이겼습니다~ 😈";
 
+  // 손님이 이기면 축하해 주고, 딜러가 이기면 금화를 쓸어 가요 (비기면 그대로)
+  const dealerMood = phase === "result" && outcome ? (outcome.result === "win" ? "cheer" : outcome.result === "lose" ? "coins" : "idle") : "idle";
+  const dealerPic = DEALER_PIC[dealerMood];
+  const dealerSize = DEALER_SIZE[dealerMood];
+
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-black/70 p-3 sm:p-6">
       <div className="animate-pop mx-auto w-full max-w-md rounded-3xl border-4 border-gold bg-gradient-to-b from-[#2a1636] to-[#120c2c] p-4 text-white shadow-2xl sm:max-w-3xl sm:p-6">
@@ -217,10 +224,16 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
         <div className="relative mt-3 aspect-video w-full overflow-hidden rounded-2xl ring-2 ring-gold/60">
           <Image src="/casino/card/table.jpg" alt="" fill sizes="(min-width: 640px) 768px, 448px" loading="eager" className="object-cover" />
 
+          <div className="hidden" aria-hidden="true">
+            {[DEALER_PIC.cheer, DEALER_PIC.coins].map((src) => (
+              <Image key={src} src={src} alt="" width={420} height={420} sizes="200px" loading="eager" />
+            ))}
+          </div>
+
           {/* 딜러 */}
           <div className="absolute left-1/2 top-[2%] w-[22%] -translate-x-1/2">
             <div className={cx(phase === "bet" || phase === "result" ? "animate-float" : "")}>
-              <Image src="/casino/dice/dealer.png" alt="딜러 라이언" width={420} height={593} sizes="200px" loading="eager" className="h-auto w-full drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]" />
+              <Image src={dealerPic} alt="딜러 라이언" width={dealerSize[0]} height={dealerSize[1]} sizes="200px" loading="eager" className="h-auto w-full drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]" />
             </div>
           </div>
 
