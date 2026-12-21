@@ -41,8 +41,10 @@ export interface QuestionResult {
   hintsOpened: number;
   /** 정답을 외친 횟수 (맞힌 시도 포함) */
   attempts: number;
-  /** 포기했으면 false */
+  /** 포기하거나 시간이 다 되면 false */
   solved: boolean;
+  /** 제한 시간이 지나서 끝났으면 true */
+  timedOut?: boolean;
   /** 0 ~ 19 */
   score: number;
   openedHintIds: string[];
@@ -63,5 +65,7 @@ export interface GameState {
   mood: LionMood;
   /** 지금 문제를 끝냈으면 정산 모달을 띄워요 */
   settled: QuestionResult | null;
+  /** 지금 문제의 마감 시각 (epoch ms). 새로고침해도 시간이 이어져요 */
+  deadline: number;
   results: QuestionResult[];
 }

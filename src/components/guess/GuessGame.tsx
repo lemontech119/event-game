@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { GameState, HintTier, LionMood, QuestionResult } from "@/data/guess/types";
 import { cx } from "@/lib/engine";
 import {
@@ -9,6 +9,7 @@ import {
   INITIAL,
   MAX_SCORE_PER_QUESTION,
   SSR,
+  TIME_LIMIT_SEC,
   getServerSnapshot,
   getSnapshot,
   giveUp,
@@ -23,6 +24,7 @@ import {
   scoreIfSolvedNow,
   shareText,
   subscribe,
+  timeUp,
   totalScore,
   writeState,
 } from "@/lib/guess";
@@ -42,6 +44,35 @@ const TIER_STYLE: Record<HintTier, string> = {
   vague: "bg-[#dbeafe] text-[#1d4f91]",
   decisive: "bg-gold/40 text-ink",
 };
+
+/** 문제당 제한 시간. 마감 시각을 저장해 두니까 새로고침해도 이어져요 */
+function Countdown({ deadline, paused, onTimeout }: { deadline: number; paused: boolean; onTimeout: () => void }) {
+  const [left, setLeft] = useState<number | null>(null);
+  const cb = useRef(onTimeout);
+  useEffect(() => {
+    cb.current = onTimeout;
+  });
+  useEffect(() => {
+    if (paused) return;
+    const id = setInterval(() => {
+      const r = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setLeft(r);
+      if (r <= 0) {
+        clearInterval(id);
+        cb.current();
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [deadline, paused]);
+  const sec = left ?? TIME_LIMIT_SEC;
+  const mm = Math.floor(sec / 60);
+  const ss = String(sec % 60).padStart(2, "0");
+  return (
+    <span className={cx("tabular-nums", sec <= 20 && !paused ? "animate-pulse text-cherry" : "text-ink/70")}>
+      ⏱ {mm}:{ss}
+    </span>
+  );
+}
 
 function Lion({ mood, className }: { mood: LionMood; className?: string }) {
   return (
@@ -108,7 +139,8 @@ function TitleScreen() {
           <li>
             점수 = <b>20 − 본 힌트 수 − 정답 시도 수</b> (최고 19점)
           </li>
-          <li>포기하면 0점. 10문제 만점은 {10 * MAX_SCORE_PER_QUESTION}점이야.</li>
+          <li>문제당 제한 시간은 2분! 시간이 지나거나 포기하면 0점.</li>
+          <li>10문제 만점은 {10 * MAX_SCORE_PER_QUESTION}점이야.</li>
         </ul>
       </div>
       <button
@@ -156,6 +188,7 @@ function PlayScreen({ state }: { state: GameState }) {
         <span className="text-cherry">
           {state.settled ? `+${state.settled.score}점 획득` : `지금 맞히면 ${scoreIfSolvedNow(state)}점`}
         </span>
+        <Countdown deadline={state.deadline} paused={state.settled !== null} onTimeout={() => writeState(timeUp(state))} />
         <span className="text-ink/70">
           힌트 {state.openedHintIds.length} · 시도 {state.attempts}
         </span>
@@ -289,7 +322,7 @@ function SettleModal({ state, result }: { state: GameState; result: QuestionResu
         <div className="mx-auto w-32 rounded-3xl bg-paper p-1">
           <Lion mood={state.mood} className="h-auto w-full" />
         </div>
-        <p className="mt-2 text-sm text-ink/60">{result.solved ? "정답!" : "포기했어…"} 정답은</p>
+        <p className="mt-2 text-sm text-ink/60">{result.solved ? "정답!" : result.timedOut ? "시간 초과!" : "포기했어…"} 정답은</p>
         <p className="font-hand text-4xl font-bold text-cherry">{q.answer}</p>
         {q.reveal && <p className="mt-1 text-sm text-ink/70">{q.reveal}</p>}
 
@@ -298,7 +331,9 @@ function SettleModal({ state, result }: { state: GameState; result: QuestionResu
           <p className="text-xs text-ink/60">
             {result.solved
               ? `20 − 힌트 ${result.hintsOpened}개 − 시도 ${result.attempts}번 = ${result.score}점`
-              : "포기하면 0점"}
+              : result.timedOut
+                ? "제한 시간 2분이 지나서 0점"
+                : "포기하면 0점"}
           </p>
         </div>
 
@@ -396,7 +431,7 @@ function FinalScreen({ results }: { results: QuestionResult[] }) {
               <td className="py-1.5 text-ink/50">{i + 1}</td>
               <td className="py-1.5 text-left font-bold">
                 {questionById(r.questionId).answer}
-                {!r.solved && <span className="ml-1 text-xs font-normal text-ink/50">(포기)</span>}
+                {!r.solved && <span className="ml-1 text-xs font-normal text-ink/50">({r.timedOut ? "시간 초과" : "포기"})</span>}
               </td>
               <td className="py-1.5">{r.hintsOpened}</td>
               <td className="py-1.5">{r.attempts}</td>

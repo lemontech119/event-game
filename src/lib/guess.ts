@@ -3,6 +3,8 @@ import type { GameState, LionMood, Question, QuestionResult } from "@/data/guess
 
 export const GAME_TITLE = "그래서 이게 뭔데";
 export const MAX_SCORE_PER_QUESTION = 19;
+/** 문제당 제한 시간 (초) */
+export const TIME_LIMIT_SEC = 120;
 const STORAGE_KEY = "guess-game-v1";
 
 const byId = new Map(questions.map((q) => [q.id, q]));
@@ -79,6 +81,7 @@ export const INITIAL: GameState = {
   attempts: 0,
   mood: "thinking",
   settled: null,
+  deadline: 0,
   results: [],
 };
 
@@ -93,6 +96,7 @@ function startQuestion(s: GameState, index: number): GameState {
     attempts: 0,
     mood: "thinking",
     settled: null,
+    deadline: Date.now() + TIME_LIMIT_SEC * 1000,
   };
 }
 
@@ -107,12 +111,13 @@ export function openHint(s: GameState, hintId: string): GameState {
   return { ...s, openedHintIds: [...s.openedHintIds, hintId], mood: hint.tier === "decisive" ? "idea" : "troll" };
 }
 
-function settle(s: GameState, solved: boolean, attempts: number, wrongGuesses: string[]): GameState {
+function settle(s: GameState, solved: boolean, attempts: number, wrongGuesses: string[], timedOut = false): GameState {
   const result: QuestionResult = {
     questionId: s.questionOrder[s.questionIndex],
     hintsOpened: s.openedHintIds.length,
     attempts,
     solved,
+    ...(timedOut ? { timedOut } : {}),
     score: questionScore(s.openedHintIds.length, attempts, solved),
     openedHintIds: s.openedHintIds,
     wrongGuesses,
@@ -146,6 +151,12 @@ export function giveUp(s: GameState): GameState {
   return settle(s, false, s.attempts, s.wrongGuesses);
 }
 
+/** 제한 시간이 다 됐을 때: 포기와 같이 0점 처리 */
+export function timeUp(s: GameState): GameState {
+  if (s.settled) return s;
+  return settle(s, false, s.attempts, s.wrongGuesses, true);
+}
+
 export function nextQuestion(s: GameState): GameState {
   if (!s.settled) return s;
   const next = s.questionIndex + 1;
@@ -170,7 +181,8 @@ export function parseState(raw: string): GameState {
       Array.isArray(o.cardOrder) &&
       Array.isArray(o.openedHintIds) &&
       Array.isArray(o.wrongGuesses) &&
-      Array.isArray(o.results);
+      Array.isArray(o.results) &&
+      (o.phase !== "playing" || typeof o.deadline === "number");
     if (!valid) return INITIAL;
     if (o.phase !== "title" && (o.questionOrder.length === 0 || o.questionIndex >= o.questionOrder.length)) return INITIAL;
     if (o.phase === "playing") {
