@@ -26,6 +26,7 @@ import { CardGame } from "./CardGame";
 import { DiceGame } from "./DiceGame";
 import { MinesGame } from "./MinesGame";
 import { RaceGame } from "./RaceGame";
+import { SlotGame } from "./SlotGame";
 import { Bulbs, Chip, FLOOR_STYLE, TABLE_ART, VelvetRope } from "./CasinoArt";
 
 type Facing = "front" | "back" | "left" | "right";
@@ -445,6 +446,8 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
           <DiceGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
         ) : openGame.id === "card" ? (
           <CardGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
+        ) : openGame.id === "slot" ? (
+          <SlotGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
         ) : openGame.id === "mines" ? (
           <MinesGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
         ) : (

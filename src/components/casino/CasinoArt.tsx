@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { CSSProperties, JSX } from "react";
 import type { SpotId } from "@/data/casino/map";
 import { cx } from "@/lib/engine";
@@ -134,34 +135,7 @@ function DiceTable() {
 }
 
 function SlotMachine() {
-  return (
-    <svg viewBox="0 0 100 100" className="h-full w-full">
-      <defs>
-        <linearGradient id="slot-body" x1="0" x2="1">
-          <stop offset="0" stopColor="#7b2cbf" />
-          <stop offset="1" stopColor="#4a148c" />
-        </linearGradient>
-      </defs>
-      <rect x="18" y="6" width="62" height="88" rx="10" fill="url(#slot-body)" stroke="#e9b44c" strokeWidth="3" />
-      <rect x="24" y="11" width="50" height="14" rx="6" fill="#ffcf4a" />
-      <text x="49" y="21.5" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#b3122e">
-        JACKPOT
-      </text>
-      <rect x="24" y="30" width="50" height="26" rx="4" fill="#fffdf3" stroke="#2a1636" strokeWidth="1.5" />
-      <path d="M40.7 30 V56 M57.3 30 V56" stroke="#2a1636" strokeWidth="1" />
-      {["7", "7", "7"].map((t, i) => (
-        <text key={i} x={32.3 + i * 16.7} y="49" textAnchor="middle" fontSize="17" fontWeight="900" fill="#c0392b">
-          {t}
-        </text>
-      ))}
-      {["#c0392b", "#e9b44c", "#1f8a4c"].map((c, i) => (
-        <circle key={c} cx={36 + i * 13} cy="66" r="4.5" fill={c} stroke="#fff" strokeWidth="1" />
-      ))}
-      <rect x="31" y="77" width="36" height="9" rx="3" fill="#1b1b1b" />
-      <path d="M82 52 L82 44 L90 24" fill="none" stroke="#cfd4da" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="90" cy="21" r="6" fill="#c0392b" stroke="#fff" strokeWidth="1.2" />
-    </svg>
-  );
+  return <Image src="/casino/slot/machine.png" alt="" width={563} height={640} sizes="160px" className="h-full w-full object-contain" />;
 }
 
 function RaceTrack() {

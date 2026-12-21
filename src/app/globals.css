@@ -85,6 +85,15 @@ button {
   50% { transform: translate(8%, 3%) rotate(8deg); }
   75% { transform: translate(-5%, -3%) rotate(-5deg); }
 }
+@keyframes reel-spin {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+@keyframes reel-stop {
+  0% { transform: translateY(-14%); }
+  60% { transform: translateY(5%); }
+  100% { transform: translateY(0); }
+}
 @keyframes dice-tumble {
   0% { transform: translateY(0) rotate(0deg); }
   40% { transform: translateY(-35%) rotate(160deg); }
@@ -108,6 +117,8 @@ button {
 .animate-cup-drop { animation: cup-drop 0.45s ease-out both; }
 .animate-cup-lift { animation: cup-lift 0.5s ease-in both; }
 .animate-cup-shake { animation: cup-shake 0.16s ease-in-out 0.45s infinite; }
+.animate-reel-spin { animation: reel-spin 0.35s linear infinite; }
+.animate-reel-stop { animation: reel-stop 0.35s ease-out both; }
 .animate-dice-tumble { animation: dice-tumble 0.55s ease-in-out infinite; }
 .animate-walk { animation: walk 0.36s ease-in-out infinite; }
 /* fade 와 blink 를 같이 쓰면 blink 가 우선하므로 fade 를 먼저 보여준 뒤 깜빡이게 */
