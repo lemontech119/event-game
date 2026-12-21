@@ -1,4 +1,4 @@
-export type SpotId = "card" | "dice" | "slot" | "race" | "fight";
+export type SpotId = "card" | "dice" | "slot" | "race" | "mines";
 export type Place = SpotId | "entrance";
 
 export interface Point {
@@ -19,7 +19,7 @@ export const SPOTS: SpotInfo[] = [
   { id: "card", name: "카드 모양 맞추기", emoji: "🃏", desc: "다음 카드의 모양을 맞혀 봐!" },
   { id: "dice", name: "주사위", emoji: "🎲", desc: "딜러보다 높게 굴리면 두 배!" },
   { id: "race", name: "동물 경주", emoji: "🏇", desc: "1등으로 들어올 동물에게 걸어!" },
-  { id: "fight", name: "동물 싸움", emoji: "🥊", desc: "누가 이길까? 승자에게 걸어!" },
+  { id: "mines", name: "보물상자", emoji: "🧰", desc: "천사만 골라! 폭탄 4개 조심!" },
 ];
 
 export function spotById(id: SpotId): SpotInfo {
@@ -68,7 +68,7 @@ const PORTRAIT: MapLayout = {
     card: { x: 20, y: 46, stand: { x: 37, y: 58 } },
     dice: { x: 80, y: 46, stand: { x: 63, y: 58 } },
     race: { x: 20, y: 70, stand: { x: 37, y: 82 } },
-    fight: { x: 80, y: 70, stand: { x: 63, y: 82 } },
+    mines: { x: 80, y: 70, stand: { x: 63, y: 82 } },
   },
   tableW: 30,
   princessW: 13,
@@ -97,7 +97,7 @@ const LANDSCAPE: MapLayout = {
     slot: { x: 50, y: 25, stand: { x: 60, y: 43 } },
     dice: { x: 83, y: 26, stand: { x: 70, y: 43 } },
     race: { x: 27, y: 62, stand: { x: 40, y: 79 } },
-    fight: { x: 73, y: 62, stand: { x: 60, y: 79 } },
+    mines: { x: 73, y: 62, stand: { x: 60, y: 79 } },
   },
   tableW: 20,
   princessW: 7,

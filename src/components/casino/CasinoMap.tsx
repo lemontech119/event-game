@@ -24,6 +24,7 @@ import { HAPPY_MONEY, JACKPOT_MONEY, type EndingId } from "@/data/casino/story";
 import { rollSeed } from "@/data/casino/race";
 import { CardGame } from "./CardGame";
 import { DiceGame } from "./DiceGame";
+import { MinesGame } from "./MinesGame";
 import { RaceGame } from "./RaceGame";
 import { Bulbs, Chip, FLOOR_STYLE, TABLE_ART, VelvetRope } from "./CasinoArt";
 
@@ -444,6 +445,8 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
           <DiceGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
         ) : openGame.id === "card" ? (
           <CardGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
+        ) : openGame.id === "mines" ? (
+          <MinesGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
         ) : (
           <GameModal id={openGame.id} onClose={() => setOpenGame(null)} />
         ))}

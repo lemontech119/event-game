@@ -32,6 +32,7 @@ export function parseState(raw: string): CasinoState {
     const o = JSON.parse(raw) as CasinoState;
     // 룰렛이 주사위로 바뀌기 전에 저장된 판
     if ((o?.place as string) === "roulette") o.place = "dice";
+    if ((o?.place as string) === "fight") o.place = "mines";
     const valid =
       o?.version === 1 &&
       ["title", "story", "map"].includes(o.phase) &&

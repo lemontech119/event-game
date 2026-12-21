@@ -191,26 +191,18 @@ function RaceTrack() {
   );
 }
 
-function FightRing() {
+export function ChestTable() {
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full">
-      <rect x="6" y="6" width="88" height="88" rx="4" fill="#1d1d3a" />
-      <rect x="12" y="12" width="76" height="76" fill="#2b64b5" />
-      <circle cx="50" cy="50" r="15" fill="none" stroke="#fffdf3" strokeOpacity=".5" strokeWidth="2" />
-      <text x="50" y="56" textAnchor="middle" fontSize="16" fontWeight="900" fill="#f3cf6b">
-        VS
-      </text>
-      {[14, 18, 22].map((o) => (
-        <rect key={o} x={o} y={o} width={100 - o * 2} height={100 - o * 2} fill="none" stroke={o === 18 ? "#c0392b" : "#fffdf3"} strokeWidth="1.6" />
-      ))}
-      {[
-        [14, 14, "#c0392b"],
-        [86, 14, "#1d4f91"],
-        [14, 86, "#1d4f91"],
-        [86, 86, "#c0392b"],
-      ].map(([x, y, c]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r="5.5" fill={c as string} stroke="#fff" strokeWidth="1.5" />
-      ))}
+      <ellipse cx="50" cy="84" rx="40" ry="9" fill="#000" opacity=".25" />
+      <rect x="12" y="40" width="76" height="42" rx="5" fill="#8a5a2b" stroke="#3b2411" strokeWidth="2.5" />
+      <path d="M12 44 Q12 18 50 18 Q88 18 88 44 Z" fill="#a8702f" stroke="#3b2411" strokeWidth="2.5" />
+      <rect x="12" y="38" width="76" height="8" fill="#f2c14e" stroke="#3b2411" strokeWidth="2" />
+      <rect x="24" y="20" width="9" height="62" fill="#f2c14e" opacity=".9" />
+      <rect x="67" y="20" width="9" height="62" fill="#f2c14e" opacity=".9" />
+      <rect x="43" y="40" width="14" height="16" rx="3" fill="#ffd966" stroke="#3b2411" strokeWidth="2" />
+      <circle cx="50" cy="47" r="2.3" fill="#3b2411" />
+      <path d="M44 12 l2 4 4 1 -4 1 -2 4 -2 -4 -4 -1 4 -1z" fill="#fff6c9" />
     </svg>
   );
 }
@@ -220,5 +212,5 @@ export const TABLE_ART: Record<SpotId, () => JSX.Element> = {
   dice: DiceTable,
   slot: SlotMachine,
   race: RaceTrack,
-  fight: FightRing,
+  mines: ChestTable,
 };
