@@ -38,7 +38,7 @@ const game: GameData = {
     title: "라이언의 크리스마스 선물은 어디에?",
     subtitle: "2026 Christmas Event",
     date: "2026.12.25",
-    timeLimitSec: 120, // ⏱ 모든 문제 공통 제한 시간(초). 시간이 지나면 틀린 것으로 처리하고 넘어가요. (문제에 timeLimitSec 를 따로 적으면 그 값이 우선, 0 = 제한 없음)
+    timeLimitSec: 300, // ⏱ 모든 문제 공통 제한 시간(초). 시간이 지나면 틀린 것으로 처리하고 넘어가요. (문제에 timeLimitSec 를 따로 적으면 그 값이 우선, 0 = 제한 없음)
     maxHints: 3, // 🔔 게임 전체에서 쓸 수 있는 힌트 횟수 (문제마다가 아니라 총 3번!)
     allowSkip: false, // 테스트할 땐 true 로 바꾸면 "건너뛰기" 버튼이 나와요. 선물할 땐 false!
     storageKey: "lion-christmas-2026-v2",

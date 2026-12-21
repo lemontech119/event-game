@@ -32,7 +32,13 @@ function Countdown({ limit, onTimeout }: { limit: number; onTimeout: () => void 
     }, 250);
     return () => clearInterval(id);
   }, [limit]);
-  return <p className={"mt-3 text-center text-sm font-bold " + (left <= 10 ? "text-cherry" : "text-ink/70")}>⏱ 남은 시간 {left}초</p>;
+  const mm = Math.floor(left / 60);
+  const ss = String(left % 60).padStart(2, "0");
+  return (
+    <p className={"mt-3 text-center text-sm font-bold tabular-nums " + (left <= 10 ? "text-cherry" : "text-ink/70")}>
+      ⏱ 남은 시간 {mm}:{ss}
+    </p>
+  );
 }
 
 interface Props {
