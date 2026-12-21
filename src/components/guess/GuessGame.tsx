@@ -385,19 +385,28 @@ function FinalScreen({ results }: { results: QuestionResult[] }) {
   const grade = gradeFor(total);
   const mood: LionMood = total >= 120 ? "correct" : total >= 40 ? "troll" : "gameover";
   const [copied, setCopied] = useState(false);
+  const [fallback, setFallback] = useState<string | null>(null);
 
   const share = async () => {
-    const text = shareText(results);
-    try {
-      if (navigator.share) {
-        await navigator.share({ text });
+    const url = `${window.location.origin}/guess`;
+    const text = shareText(results, url);
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    // 휴대폰에서는 공유 창, 컴퓨터에서는 복사가 더 자연스러워요
+    if (coarse && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: GAME_TITLE, text });
         return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
       }
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      /* 공유 취소 */
     }
+    if (await copyText(text)) {
+      setFallback(null);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+      return;
+    }
+    setFallback(text);
   };
 
   return (
@@ -449,6 +458,41 @@ function FinalScreen({ results }: { results: QuestionResult[] }) {
           다시 하기
         </button>
       </div>
+      {fallback && (
+        <label className="w-full text-left text-xs font-bold text-ink/60">
+          아래 글을 길게 눌러 복사해 주세요
+          <textarea
+            readOnly
+            value={fallback}
+            rows={7}
+            className="mt-1 w-full resize-none rounded-2xl bg-white px-3 py-2 text-sm font-medium text-ink shadow ring-1 ring-[#bcd4f5]"
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+      )}
     </div>
   );
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    /* 클립보드 권한이 없으면 예전 방식으로 */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
 }

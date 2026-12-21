@@ -231,8 +231,21 @@ export function writeState(s: GameState | null): void {
   listeners.forEach((l) => l());
 }
 
-/** 결과 공유 문구 */
-export function shareText(results: QuestionResult[]): string {
+function scoreMark(r: QuestionResult): string {
+  if (!r.solved || r.score <= 0) return "⬛";
+  if (r.score >= 16) return "🟩";
+  if (r.score >= 10) return "🟨";
+  return "🟧";
+}
+
+/** 결과 공유 문구. 정답은 넣지 않아서 아직 안 푼 사람에게도 보낼 수 있어요 */
+export function shareText(results: QuestionResult[], url?: string): string {
   const total = totalScore(results);
-  return `${GAME_TITLE} | ${total}/${results.length * MAX_SCORE_PER_QUESTION} | ${gradeFor(total).title}`;
+  const max = results.length * MAX_SCORE_PER_QUESTION;
+  const marks = results.map(scoreMark);
+  const rows: string[] = [];
+  for (let i = 0; i < marks.length; i += 5) rows.push(marks.slice(i, i + 5).join(""));
+  const lines = [`${GAME_TITLE} ${total}/${max}`, gradeFor(total).title, "", ...rows];
+  if (url) lines.push("", url);
+  return lines.join("\n");
 }
