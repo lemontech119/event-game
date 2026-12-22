@@ -10,7 +10,12 @@ export interface CasinoState {
   money: number;
   /** 공주가 지금 서 있는 곳 */
   place: Place;
+  /** 딜러 라이언을 때려서 뻗었는지 (한 판에 한 번) */
+  punched?: boolean;
 }
+
+/** 딜러 라이언을 때리면 얻는 금화 */
+export const PUNCH_GOLD = 30;
 
 export const INITIAL: CasinoState = { version: 1, phase: "title", money: START_MONEY, place: "entrance" };
 

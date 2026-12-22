@@ -18,7 +18,7 @@ import {
   type Point,
   type SpotId,
 } from "@/data/casino/map";
-import { formatMoney, writeState, type CasinoState } from "@/lib/casino";
+import { PUNCH_GOLD, formatMoney, writeState, type CasinoState } from "@/lib/casino";
 import { cx } from "@/lib/engine";
 import { HAPPY_MONEY, JACKPOT_MONEY, type EndingId } from "@/data/casino/story";
 import { rollSeed } from "@/data/casino/race";
@@ -52,6 +52,9 @@ const KEY_DIR: Record<string, Dir> = {
 
 /** 걷는 속도: 1초에 맵 가로의 몇 % */
 const SPEED = 34;
+
+/** 두 번 누른 것으로 치는 간격 (ms) */
+const DOUBLE_TAP_MS = 450;
 
 /** 레드 카펫 통로 두께 (%) */
 const AISLE_HALF_W = 6;
@@ -87,15 +90,17 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
   const [near, setNear] = useState<Place | null>(state.place);
   const [confirmExit, setConfirmExit] = useState(false);
   const [openGame, setOpenGame] = useState<{ id: SpotId; seed: number } | null>(null);
+  const [punchOpen, setPunchOpen] = useState(false);
+  const lastDealerTap = useRef(-Infinity);
 
   const princess = useRef<HTMLDivElement>(null);
   const pos = useRef(restPos);
   const queue = useRef<Point[]>([]);
   const keys = useRef<Dir[]>([]);
   const facingRef = useRef(facing);
-  const latest = useRef({ state, near, moving, openGame, confirmExit });
+  const latest = useRef({ state, near, moving, openGame, confirmExit, punchOpen });
   useEffect(() => {
-    latest.current = { state, near, moving, openGame, confirmExit };
+    latest.current = { state, near, moving, openGame, confirmExit, punchOpen };
   });
 
   // 걷기: 방향키를 누르고 있거나, 클릭한 곳까지 경로가 남아 있으면 매 프레임 조금씩
@@ -169,7 +174,7 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
   // 키보드: 방향키 / WASD 로 걷고, 테이블 옆에서 Enter·Space 로 게임 열기
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (latest.current.openGame || latest.current.confirmExit) return;
+      if (latest.current.openGame || latest.current.confirmExit || latest.current.punchOpen) return;
       const dir = KEY_DIR[e.key];
       if (dir) {
         e.preventDefault();
@@ -201,14 +206,25 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
 
   // 금화가 0개가 되거나 5000개를 넘으면 게임이 끝나요 (게임 창을 닫은 뒤에)
   useEffect(() => {
-    if (openGame) return;
+    if (openGame || punchOpen) return;
     if (state.money < 1) onEnding("bankrupt");
     else if (state.money >= JACKPOT_MONEY) onEnding("jackpot");
-  }, [openGame, state.money, onEnding]);
+  }, [openGame, punchOpen, state.money, onEnding]);
 
   const goTo = (target: Point) => {
     keys.current = [];
     queue.current = walkPath(L, pos.current, target);
+  };
+
+  // 딜러 라이언 더블 클릭 (휴대폰에서는 두 번 톡톡)
+  const tapDealer = (e: MouseEvent<HTMLButtonElement>) => {
+    const gap = e.timeStamp - lastDealerTap.current;
+    lastDealerTap.current = e.timeStamp;
+    if (gap > DOUBLE_TAP_MS || state.punched) return;
+    keys.current = [];
+    queue.current = [];
+    writeState({ ...state, money: state.money + PUNCH_GOLD, punched: true });
+    setPunchOpen(true);
   };
 
   const clickTable = (id: SpotId) => {
@@ -318,19 +334,29 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
         <VelvetRope className="pointer-events-none absolute bottom-[1%]" style={{ left: `${50 - L.door.w / 2 - L.door.rope - 1}%`, width: `${L.door.rope}%` }} />
         <VelvetRope className="pointer-events-none absolute bottom-[1%]" style={{ left: `${50 + L.door.w / 2 + 1}%`, width: `${L.door.rope}%` }} />
 
-        {/* 딜러 라이언 */}
-        <div className="pointer-events-none absolute z-20" style={{ left: `${L.dealer.left}%`, top: `${L.dealer.top}%`, width: `${L.dealer.w}%` }}>
-          {near === "entrance" && !moving && (
-            <div
-              className={cx(
-                "animate-pop absolute whitespace-nowrap rounded-2xl bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink shadow-lg",
-                L.dealer.bubble === "below" ? "left-0 top-full mt-0.5 rounded-tl-sm" : "left-full top-[15%] ml-1 rounded-bl-sm",
-              )}
-            >
-              어서 오세요, 공주님! ♠
+        {/* 딜러 라이언: 뻗은 뒤에는 눌러도 아무 일도 없어요 (바닥 클릭으로도 안 넘어가요) */}
+        <div className="absolute z-20" style={{ left: `${L.dealer.left}%`, top: `${L.dealer.top}%`, width: `${state.punched ? L.dealer.w * 1.5 : L.dealer.w}%` }}>
+          {state.punched ? (
+            <div className="cursor-default" onClick={(e) => e.stopPropagation()}>
+              <Image src="/casino/dealer/knockout.png" alt="뻗어 버린 딜러 라이언" width={420} height={295} sizes="120px" loading="eager" className="h-auto w-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.5)]" />
             </div>
+          ) : (
+            <>
+              {near === "entrance" && !moving && (
+                <div
+                  className={cx(
+                    "animate-pop pointer-events-none absolute whitespace-nowrap rounded-2xl bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink shadow-lg",
+                    L.dealer.bubble === "below" ? "left-0 top-full mt-0.5 rounded-tl-sm" : "left-full top-[15%] ml-1 rounded-bl-sm",
+                  )}
+                >
+                  어서 오세요, 공주님! ♠
+                </div>
+              )}
+              <button type="button" onClick={tapDealer} aria-label="딜러 라이언" className="block w-full touch-manipulation select-none">
+                <Image src="/casino/lion-dealer-sm.png" alt="" width={350} height={409} sizes="80px" loading="eager" draggable={false} className="h-auto w-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.5)]" />
+              </button>
+            </>
           )}
-          <Image src="/casino/lion-dealer-sm.png" alt="딜러 라이언" width={350} height={409} sizes="80px" loading="eager" className="h-auto w-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.5)]" />
         </div>
 
         {/* 게임 테이블 */}
@@ -434,6 +460,8 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
         </div>
       )}
 
+      {punchOpen && <PunchModal onClose={() => setPunchOpen(false)} />}
+
       {openGame &&
         (openGame.id === "race" ? (
           <RaceGame
@@ -453,6 +481,34 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
         ) : (
           <GameModal id={openGame.id} onClose={() => setOpenGame(null)} />
         ))}
+    </div>
+  );
+}
+
+/** 공주님의 한 방 */
+function PunchModal({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4" role="dialog" aria-modal="true">
+      <div className="flex w-full max-w-xl flex-col items-center gap-4 text-center">
+        <div className="animate-pop w-full">
+          <div className="animate-shake">
+            <Image src="/casino/dealer/punch.png" alt="공주님이 딜러 라이언을 때리는 모습" width={760} height={659} sizes="(min-width: 640px) 576px, 100vw" loading="eager" className="mx-auto h-auto max-h-[60dvh] w-full object-contain" />
+          </div>
+        </div>
+        <p className="animate-pop break-keep rounded-2xl border-4 border-gold bg-gradient-to-b from-[#2a1636] to-[#120c2c] px-5 py-4 text-lg font-bold text-white shadow-2xl">
+          공주님이 라이언을 때려서 금화를 얻었습니다. <span className="whitespace-nowrap text-gold">(+{PUNCH_GOLD})</span>
+        </p>
+        <button type="button" onClick={onClose} autoFocus className="w-full max-w-xs rounded-full bg-gradient-to-b from-[#f3cf6b] to-gold py-3 font-extrabold text-[#2a1636] shadow-lg active:scale-95">
+          확인
+        </button>
+      </div>
     </div>
   );
 }

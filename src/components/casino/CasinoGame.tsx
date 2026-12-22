@@ -56,6 +56,8 @@ function Preload() {
   const images = [
     ...[...new Set([...OPENING, ...Object.values(ENDINGS).flat()].map((s) => s.image))].map((src) => ({ src, w: 1024, h: 576, sizes: "(min-width: 640px) 896px, 448px" })),
     { src: "/casino/lion-dealer-sm.png", w: 350, h: 409, sizes: "80px" },
+    { src: "/casino/dealer/punch.png", w: 760, h: 659, sizes: "(min-width: 640px) 576px, 100vw" },
+    { src: "/casino/dealer/knockout.png", w: 420, h: 295, sizes: "120px" },
     ...Object.values(PRINCESS_SRC).map((src) => ({ src, w: 210, h: 408, sizes: "70px" })),
   ];
   return (
