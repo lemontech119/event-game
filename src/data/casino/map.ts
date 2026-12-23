@@ -50,6 +50,8 @@ export interface MapLayout {
   /** 입구 문 폭, 벨벳 로프 폭 (맵 가로 %) */
   door: { w: number; rope: number };
   dealer: { left: number; top: number; w: number; bubble: "below" | "right" };
+  /** 아이템 상인: 딜러 라이언의 반대쪽 (오른쪽에서 잰 위치) */
+  merchant: { right: number; top: number; w: number };
   chips: { x: number; y: number; w: number; color: string; rotate: number }[];
 }
 
@@ -75,9 +77,8 @@ const PORTRAIT: MapLayout = {
   sign: { h: 13, font: "2rem", bulbs: 14 },
   door: { w: 30, rope: 16 },
   dealer: { left: 4, top: 14.5, w: 14, bubble: "below" },
+  merchant: { right: 4, top: 14, w: 13 },
   chips: [
-    { x: 86, y: 19, w: 6, color: "#c0392b", rotate: 12 },
-    { x: 81, y: 23, w: 5, color: "#1d4f91", rotate: 0 },
     { x: 5, y: 89, w: 6, color: "#1f8a4c", rotate: -12 },
     { x: 88, y: 89, w: 6, color: "#1b1b1b", rotate: 0 },
   ],
@@ -104,11 +105,12 @@ const LANDSCAPE: MapLayout = {
   sign: { h: 12, font: "2.8rem", bulbs: 24 },
   door: { w: 16, rope: 9 },
   dealer: { left: 4, top: 81, w: 8, bubble: "right" },
+  merchant: { right: 4, top: 80.5, w: 7 },
   chips: [
     { x: 3, y: 15, w: 3.5, color: "#c0392b", rotate: 12 },
     { x: 6, y: 18, w: 3, color: "#1d4f91", rotate: 0 },
-    { x: 93, y: 88, w: 3.5, color: "#1f8a4c", rotate: -12 },
-    { x: 89, y: 91, w: 3, color: "#1b1b1b", rotate: 0 },
+    { x: 93.5, y: 15, w: 3.5, color: "#1f8a4c", rotate: -12 },
+    { x: 91, y: 19, w: 3, color: "#1b1b1b", rotate: 0 },
   ],
 };
 

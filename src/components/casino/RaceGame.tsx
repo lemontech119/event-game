@@ -7,6 +7,7 @@ import {
   CONDITIONS,
   DT,
   EVENT_INFO,
+  FLAG_AT,
   RUNNERS,
   TRACK,
   betOdds,
@@ -27,9 +28,13 @@ import {
 } from "@/data/casino/race";
 import { cx } from "@/lib/engine";
 import { BetAmount } from "./BetAmount";
+import { ItemPicker, useItemPicks, type ItemProps } from "./ItemPicker";
 
 const LANE_COLORS = ["#e74c3c", "#3498db", "#2ecc71", "#f1c40f"];
 const COUNTDOWN_SEC = 3;
+const FLAG_SRC = "/casino/items/flag.png";
+/** wait: 앞에 꽂혀 있음, boost: 깃발 효과로 빨라지는 중, done: 끝 */
+type FlagState = "wait" | "boost" | "done";
 interface Popup {
   id: number;
   runner: number;
@@ -52,9 +57,10 @@ interface View {
   rank: (number | null)[];
   popups: Popup[];
   marks: Mark[];
+  flag: FlagState;
 }
 
-const START_VIEW: View = { count: 0, go: false, slow: false, ps: new Array<number>(RUNNERS).fill(0), rank: new Array<number | null>(RUNNERS).fill(null), popups: [], marks: [] };
+const START_VIEW: View = { count: 0, go: false, slow: false, ps: new Array<number>(RUNNERS).fill(0), rank: new Array<number | null>(RUNNERS).fill(null), popups: [], marks: [], flag: "wait" };
 
 interface Outcome {
   order: number[];
@@ -68,11 +74,16 @@ interface Bet {
   picks: number[];
   amount: number;
   odds: number;
+  /** 금화 두 배 부적을 썼는지 */
+  charm: boolean;
+  /** 응원 깃발을 받은 동물 번호 (안 썼으면 null) */
+  flag: number | null;
 }
 
 type Phase = "bet" | "race" | "result";
 
-export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed: number; money: number; onMoney: (n: number) => void; onClose: () => void }) {
+export function RaceGame({ initialSeed, money, onMoney, onClose, ...itemProps }: { initialSeed: number; money: number; onMoney: (n: number) => void; onClose: () => void } & ItemProps) {
+  const itemPicks = useItemPicks("race", itemProps);
   const [seed, setSeed] = useState(initialSeed);
   const round = useMemo(() => makeRound(seed), [seed]);
   const [phase, setPhase] = useState<Phase>("bet");
@@ -108,7 +119,10 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
 
   const start = () => {
     if (!canStart || odds === null) return;
-    bet.current = { type, picks, amount, odds };
+    const spent = itemPicks.consume();
+    // 응원 깃발: 내가 고른 동물(쌍승은 1등으로 고른 동물)
+    const flag = spent.includes("flag") ? picks[0] : null;
+    bet.current = { type, picks, amount, odds, charm: spent.includes("charm"), flag };
     setPlaced(bet.current);
     // 걸어 둔 금화는 출발할 때 바로 빠져요
     latest.current.onMoney(money - amount);
@@ -117,6 +131,7 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
     sim.current = newSim(
       round.entries.map((e) => CONDITIONS[e.real].mult),
       r,
+      flag,
     );
     setView(START_VIEW);
     setOutcome(null);
@@ -172,7 +187,9 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
       const alpha = isDone(s) ? 1 : acc / DT;
       popups = popups.filter((p) => p.until > now);
 
+      const cheered = b.flag === null ? null : s.runners[b.flag];
       setView({
+        flag: !cheered || cheered.flag ? "wait" : cheered.flagLeft > 0 ? "boost" : "done",
         count: 0,
         go: s.t < 0.8,
         slow,
@@ -186,7 +203,7 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
         if (doneAt === null) doneAt = now;
         if (now - doneAt > 1400) {
           const won = betWon(b.type, b.picks, s.order);
-          const pay = won ? payout(b.amount, b.odds) : 0;
+          const pay = won ? payout(b.amount, b.odds) * (b.charm ? 2 : 1) : 0;
           const f = (i: number) => s.runners[i].finish ?? 0;
           if (pay > 0) latest.current.onMoney(latest.current.money + pay);
           setOutcome({ order: [...s.order], won, pay, photo: f(s.order[1]) - f(s.order[0]) < 0.25 });
@@ -217,6 +234,10 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
     setPhase("bet");
   };
 
+  /** 깃발이 붙은 동물: 고르는 중에도 미리 보여 줘요 */
+  const flagRunner = phase === "bet" ? (itemPicks.active.includes("flag") ? (picks[0] ?? null) : null) : (placed?.flag ?? null);
+  const flagName = flagRunner === null ? "" : round.entries[flagRunner].animal.name;
+
   const broke = money < 1;
   const dropped = placed?.amount ?? 0;
 
@@ -242,10 +263,31 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
         </div>
 
         {/* 트랙 */}
-        <Track view={view} round={round} picks={placed && phase !== "bet" ? placed.picks : picks} />
+        <Track view={view} round={round} picks={placed && phase !== "bet" ? placed.picks : picks} flagRunner={flagRunner} />
+
+        {/* 응원 깃발을 쓰고 있다는 안내 */}
+        {phase !== "result" && (flagRunner !== null || (phase === "bet" && itemPicks.active.includes("flag"))) && (
+          <p
+            className={cx(
+              "mt-2 flex items-center justify-center gap-2 rounded-full border-2 px-3 py-1 text-sm font-extrabold",
+              view.flag === "boost" ? "animate-pulse border-white bg-gold text-[#2a1636]" : "border-gold/70 bg-gold/15 text-gold",
+            )}
+          >
+            <span className="relative size-6 shrink-0">
+              <Image src={FLAG_SRC} alt="" fill sizes="24px" loading="eager" className="object-contain" />
+            </span>
+            {flagRunner === null
+              ? "동물을 고르면 그 앞에 깃발을 꽂아요"
+              : view.flag === "boost"
+                ? `깃발 효과! ${flagName} 질주 중!`
+                : view.flag === "done"
+                  ? `깃발 효과가 끝났어요`
+                  : `${flagName} 앞에 깃발! 닿으면 빨라져요`}
+          </p>
+        )}
 
         {/* 실시간 순위 전광판 */}
-        {phase === "race" && <Scoreboard view={view} round={round} picks={placed?.picks ?? []} />}
+        {phase === "race" && <Scoreboard view={view} round={round} picks={placed?.picks ?? []} flagRunner={flagRunner} />}
 
         {/* 베팅 */}
         {phase === "bet" && (
@@ -327,6 +369,7 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
               <p className="rounded-2xl bg-white/10 px-3 py-4 text-center text-sm font-bold">금화가 하나도 없어요…</p>
             ) : (
               <>
+                <ItemPicker {...itemPicks} />
                 <BetAmount money={money} wanted={wanted} onChange={setWanted} />
                 <button
                   type="button"
@@ -376,6 +419,7 @@ export function RaceGame({ initialSeed, money, onMoney, onClose }: { initialSeed
                 <dt className="border-t border-white/20 pt-1">남은 금화</dt>
                 <dd className="border-t border-white/20 pt-1 text-right font-bold tabular-nums text-gold">{money}</dd>
               </dl>
+              {placed?.charm && outcome.won && <p className="mt-2 text-center text-sm font-bold text-[#d9c4ff]">✨ 두 배 부적으로 금화를 두 배 받았어요!</p>}
             </div>
             {!broke && (
               <button type="button" onClick={again} className="w-full rounded-full bg-gradient-to-b from-[#f3cf6b] to-gold py-4 text-xl font-extrabold text-[#2a1636] shadow-lg active:scale-95">
@@ -400,7 +444,7 @@ function stadium(r: number) {
   return `M ${cx - half} ${cy + r} H ${cx + half} A ${r} ${r} 0 0 0 ${cx + half} ${cy - r} H ${cx - half} A ${r} ${r} 0 0 0 ${cx - half} ${cy + r} Z`;
 }
 
-function Track({ view, round, picks }: { view: View; round: ReturnType<typeof makeRound>; picks: number[] }) {
+function Track({ view, round, picks, flagRunner }: { view: View; round: ReturnType<typeof makeRound>; picks: number[]; flagRunner: number | null }) {
   const { w, h, cx: midX, cy, rIn, laneW } = TRACK;
   const mid = rIn + 1.5 * laneW;
   return (
@@ -443,6 +487,24 @@ function Track({ view, round, picks }: { view: View; round: ReturnType<typeof ma
         );
       })}
 
+      {/* 꽂아 둔 응원 깃발 (닿기 전까지) */}
+      {flagRunner !== null && view.flag === "wait" && (
+        <span
+          className="pointer-events-none absolute z-[5] aspect-square w-[9%] -translate-x-1/2 -translate-y-[80%]"
+          style={{ left: `${(trackPoint(flagRunner, FLAG_AT).x / w) * 100}%`, top: `${(trackPoint(flagRunner, FLAG_AT).y / h) * 100}%` }}
+        >
+          <span className="absolute inset-0 animate-pulse rounded-full bg-gold/60 blur-md" />
+          <Image src={FLAG_SRC} alt="응원 깃발" fill sizes="72px" loading="eager" className="animate-float object-contain" />
+          {/* 어느 동물의 깃발인지 번호표 */}
+          <span
+            className="absolute -bottom-[8%] right-0 grid size-[1.2em] place-items-center rounded-full text-[min(2.6vw,0.8rem)] font-extrabold leading-none text-black ring-2 ring-white"
+            style={{ background: LANE_COLORS[flagRunner] }}
+          >
+            {flagRunner + 1}
+          </span>
+        </span>
+      )}
+
       {/* 달리는 동물들 */}
       {round.entries.map((e, i) => {
         const pt = trackPoint(i, view.ps[i]);
@@ -451,6 +513,7 @@ function Track({ view, round, picks }: { view: View; round: ReturnType<typeof ma
         const rot = flip ? (a > 0 ? a - 180 : a + 180) : a;
         const running = view.count === 0 && view.rank[i] === null && view.ps[i] > 0;
         const mine = picks.includes(i);
+        const cheered = flagRunner === i && view.flag === "boost";
         return (
           <div key={e.animal.id} className="pointer-events-none absolute z-10 w-[7%] -translate-x-1/2 -translate-y-1/2" style={{ left: `${(pt.x / w) * 100}%`, top: `${(pt.y / h) * 100}%` }}>
             <div style={{ transform: `rotate(${rot}deg) scaleX(${flip ? -1 : 1})` }}>
@@ -459,6 +522,15 @@ function Track({ view, round, picks }: { view: View; round: ReturnType<typeof ma
                 <Image src={e.animal.src} alt={e.animal.name} width={e.animal.w} height={e.animal.h} sizes="72px" loading="eager" className="h-auto w-full drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)]" />
               </div>
             </div>
+            {/* 깃발 효과 중에는 동물이 깃발을 들고 빛나요 */}
+            {cheered && (
+              <>
+                <span className="absolute inset-[-25%] -z-10 animate-pulse rounded-full bg-gold/80 blur-md" />
+                <span className="absolute -left-[55%] -top-[75%] aspect-square w-full">
+                  <Image src={FLAG_SRC} alt="응원 깃발" fill sizes="72px" loading="eager" className="object-contain" />
+                </span>
+              </>
+            )}
             <span
               className={cx("absolute left-1/2 top-0 grid size-[1.1em] -translate-x-1/2 -translate-y-[90%] place-items-center rounded-full text-[min(2.6vw,0.8rem)] font-extrabold leading-none text-black", mine && "ring-2 ring-white")}
               style={{ background: LANE_COLORS[i] }}
@@ -476,10 +548,15 @@ function Track({ view, round, picks }: { view: View; round: ReturnType<typeof ma
         return (
           <span
             key={p.id}
-            className="animate-pop pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[160%] whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-ink shadow sm:text-xs"
+            className={cx(
+              "animate-pop pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[160%] whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold shadow sm:text-xs",
+              // 아이템으로 생긴 말풍선은 기본 이벤트와 다른 색이에요
+              p.kind === "flag" ? "bg-[#d6203f] text-white ring-2 ring-gold" : "bg-white text-ink",
+            )}
             style={{ left: `${(pt.x / w) * 100}%`, top: `${(pt.y / h) * 100}%` }}
           >
-            {info.emoji} {info.text}
+            {info.emoji} {p.kind === "flag" ? "아이템! " : ""}
+            {info.text}
           </span>
         );
       })}
@@ -511,7 +588,7 @@ function Track({ view, round, picks }: { view: View; round: ReturnType<typeof ma
 // ---------------------------------------------------------------
 const ROW_H = 2.1;
 
-function Scoreboard({ view, round, picks }: { view: View; round: ReturnType<typeof makeRound>; picks: number[] }) {
+function Scoreboard({ view, round, picks, flagRunner }: { view: View; round: ReturnType<typeof makeRound>; picks: number[]; flagRunner: number | null }) {
   // 결승선을 넘은 동물은 도착 순서대로, 나머지는 달린 거리 순서대로
   const order = round.entries
     .map((_, i) => i)
@@ -542,6 +619,7 @@ function Scoreboard({ view, round, picks }: { view: View; round: ReturnType<type
               <span className="flex-1 truncate text-sm font-bold">
                 {e.animal.name}
                 {mine && <span className="ml-1 text-[11px] text-gold">내 선택</span>}
+                {flagRunner === i && <span className="ml-1 text-[11px]">🚩</span>}
               </span>
               <span className="h-1.5 w-1/3 overflow-hidden rounded-full bg-white/15">
                 <span className="block h-full rounded-full" style={{ width: `${Math.min(100, view.ps[i] * 100)}%`, background: LANE_COLORS[i] }} />

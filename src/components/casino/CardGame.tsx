@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/engine";
 import { BetAmount } from "./BetAmount";
+import { ItemPicker, useItemPicks, type ItemProps } from "./ItemPicker";
 
 const SUITS = [
   { symbol: "♠", name: "스페이드", color: "#1b1b1b" },
@@ -25,6 +26,8 @@ interface Placed {
   suit: number;
   amount: number;
   card: Card;
+  /** 금화 두 배 부적을 썼는지 */
+  charm: boolean;
 }
 
 interface Outcome {
@@ -43,7 +46,8 @@ const REVEAL: { at: number; angle: number; talk: string }[] = [
 ];
 const RESULT_AT = 5300;
 
-export function CardGame({ money, onMoney, onClose }: { money: number; onMoney: (n: number) => void; onClose: () => void }) {
+export function CardGame({ money, onMoney, onClose, ...itemProps }: { money: number; onMoney: (n: number) => void; onClose: () => void } & ItemProps) {
+  const picks = useItemPicks("card", itemProps);
   const [phase, setPhase] = useState<Phase>("bet");
   const [suit, setSuit] = useState<number | null>(null);
   const [wanted, setWanted] = useState(10);
@@ -64,7 +68,8 @@ export function CardGame({ money, onMoney, onClose }: { money: number; onMoney: 
 
   const start = () => {
     if (!canStart || suit === null) return;
-    const p: Placed = { suit, amount, card: { suit: Math.floor(Math.random() * 4), rank: Math.floor(Math.random() * 13) } };
+    const charm = picks.consume().includes("charm");
+    const p: Placed = { suit, amount, charm, card: { suit: Math.floor(Math.random() * 4), rank: Math.floor(Math.random() * 13) } };
     round.current = p;
     setPlaced(p);
     // 걸어 둔 금화는 카드를 내밀 때 바로 빠져요
@@ -86,7 +91,7 @@ export function CardGame({ money, onMoney, onClose }: { money: number; onMoney: 
         const p = round.current;
         if (!p) return;
         const won = p.card.suit === p.suit;
-        const pay = won ? p.amount * MULTIPLIER : 0;
+        const pay = won ? p.amount * MULTIPLIER * (p.charm ? 2 : 1) : 0;
         if (pay > 0) latest.current.onMoney(latest.current.money + pay);
         setOutcome({ won, pay });
         setPhase("result");
@@ -235,11 +240,12 @@ export function CardGame({ money, onMoney, onClose }: { money: number; onMoney: 
               <p className="rounded-2xl bg-white/10 px-3 py-4 text-center text-sm font-bold">금화가 하나도 없어요…</p>
             ) : (
               <>
+                <ItemPicker {...picks} />
                 <BetAmount
                   money={money}
                   wanted={wanted}
                   onChange={setWanted}
-                  hint={<span className="text-white/50"> → 맞히면 {amount * MULTIPLIER}</span>}
+                  hint={<span className="text-white/50"> → 맞히면 {amount * MULTIPLIER * (picks.active.includes("charm") ? 2 : 1)}</span>}
                 />
                 <button
                   type="button"
@@ -286,6 +292,7 @@ export function CardGame({ money, onMoney, onClose }: { money: number; onMoney: 
                 <dt className="border-t border-white/20 pt-1">남은 금화</dt>
                 <dd className="border-t border-white/20 pt-1 text-right font-bold tabular-nums text-gold">{money}</dd>
               </dl>
+              {placed.charm && outcome.won && <p className="mt-2 text-center text-sm font-bold text-[#d9c4ff]">✨ 두 배 부적으로 금화를 두 배 받았어요!</p>}
             </div>
             {!broke && (
               <button type="button" onClick={again} className="w-full rounded-full bg-gradient-to-b from-[#f3cf6b] to-gold py-4 text-xl font-extrabold text-[#2a1636] shadow-lg active:scale-95">

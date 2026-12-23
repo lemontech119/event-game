@@ -4,13 +4,15 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cx } from "@/lib/engine";
 import { BetAmount } from "./BetAmount";
+import { ItemPicker, useItemPicks, type ItemProps } from "./ItemPicker";
 
 const DEALER_PIC = { idle: "/casino/dice/dealer.png", cheer: "/casino/dealer/cheer.png", coins: "/casino/dealer/coins.png" } as const;
 const DEALER_SIZE = { idle: [420, 593], cheer: [420, 390], coins: [304, 420] } as const;
 const DICE = 3;
 const MULTIPLIER = 2;
 
-type Phase = "bet" | "dealer" | "user" | "roll" | "result";
+/** offer: 이기지 못했을 때 행운의 주사위를 쓸지 물어봐요 */
+type Phase = "bet" | "dealer" | "user" | "roll" | "offer" | "result";
 type Result = "win" | "tie" | "lose";
 
 interface Outcome {
@@ -44,7 +46,9 @@ function Die({ value }: { value: number }) {
   );
 }
 
-export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: (n: number) => void; onClose: () => void }) {
+export function DiceGame({ money, onMoney, onClose, ...itemProps }: { money: number; onMoney: (n: number) => void; onClose: () => void } & ItemProps) {
+  const picks = useItemPicks("dice", itemProps);
+  const lucky = itemProps.items.includes("dice");
   const [phase, setPhase] = useState<Phase>("bet");
   const [wanted, setWanted] = useState(10);
   const [placed, setPlaced] = useState(0);
@@ -56,11 +60,11 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
   const [tick, setTick] = useState(0);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  const round = useRef({ dealer: [] as number[], user: [] as number[], amount: 0 });
+  const round = useRef({ dealer: [] as number[], user: [] as number[], amount: 0, charm: false });
   const holdRef = useRef(false);
-  const latest = useRef({ money, onMoney });
+  const latest = useRef({ money, onMoney, lucky });
   useEffect(() => {
-    latest.current = { money, onMoney };
+    latest.current = { money, onMoney, lucky };
   });
 
   const amount = Math.max(0, Math.min(wanted, money));
@@ -70,7 +74,7 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
   const start = () => {
     if (!canStart) return;
     const d = roll3();
-    round.current = { dealer: d, user: [], amount };
+    round.current = { dealer: d, user: [], amount, charm: picks.consume().includes("charm") };
     setDealerDice(d);
     setUserDice([]);
     setDealerSettled(false);
@@ -89,6 +93,23 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
     return () => ids.forEach(clearTimeout);
   }, [phase]);
 
+  /** 합계를 비교해서 금화를 나눠요 (타이머·버튼에서만 불러요) */
+  const settle = () => {
+    const r = round.current;
+    const dealer = sum(r.dealer);
+    const user = sum(r.user);
+    const result: Result = user > dealer ? "win" : user === dealer ? "tie" : "lose";
+    // 이기면 두 배, 비기면 건 금화를 그대로 돌려받아요
+    const pay = result === "win" ? r.amount * MULTIPLIER * (r.charm ? 2 : 1) : result === "tie" ? r.amount : 0;
+    if (pay > 0) latest.current.onMoney(latest.current.money + pay);
+    setOutcome({ result, pay, dealer, user });
+    setPhase("result");
+  };
+  const settleRef = useRef(settle);
+  useEffect(() => {
+    settleRef.current = settle;
+  });
+
   // 버튼을 떼면 굴러가고, 잠시 뒤 눈이 정해지고, 결과가 나와요
   useEffect(() => {
     if (phase !== "roll") return;
@@ -96,18 +117,22 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
       setTimeout(() => setUserSettled(true), 1600),
       setTimeout(() => {
         const r = round.current;
-        const dealer = sum(r.dealer);
-        const user = sum(r.user);
-        const result: Result = user > dealer ? "win" : user === dealer ? "tie" : "lose";
-        // 이기면 두 배, 비기면 건 금화를 그대로 돌려받아요
-        const pay = result === "win" ? r.amount * MULTIPLIER : result === "tie" ? r.amount : 0;
-        if (pay > 0) latest.current.onMoney(latest.current.money + pay);
-        setOutcome({ result, pay, dealer, user });
-        setPhase("result");
+        if (latest.current.lucky && sum(r.user) <= sum(r.dealer)) setPhase("offer");
+        else settleRef.current();
       }, 2700),
     ];
     return () => ids.forEach(clearTimeout);
   }, [phase]);
+
+  // 행운의 주사위: 내 주사위를 전부 다시 굴려요
+  const reroll = () => {
+    if (phase !== "offer" || !lucky) return;
+    itemProps.onUseItem("dice");
+    round.current.user = [];
+    setUserDice([]);
+    setUserSettled(false);
+    setPhase("user");
+  };
 
   // 굴리거나 흔드는 동안 눈이 빠르게 바뀌어요
   const spinning = (phase === "dealer" && !dealerSettled) || holding || (phase === "roll" && !userSettled);
@@ -188,6 +213,8 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
             : `제 합계는 ${dealerSum}!\n이겨 보시겠어요? 😏`
           : phase === "roll"
             ? "자, 굴러간다~!! 😳"
+            : phase === "offer"
+              ? "후후, 이대로면 못 이겨요~ 😏"
             : outcome?.result === "win"
               ? "으윽… 제가 졌네요! 😭"
               : outcome?.result === "tie"
@@ -264,7 +291,7 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
                 win={outcome?.result === "win"}
                 dim={outcome?.result === "lose"}
                 className="right-[8%]"
-                cup={holding ? "shake" : phase === "roll" || phase === "result" ? "lift" : "none"}
+                cup={holding ? "shake" : phase === "roll" || phase === "offer" || phase === "result" ? "lift" : "none"}
                 motion={phase === "roll" && !userSettled ? "animate-dice-tumble" : ""}
                 faces={Array.from({ length: DICE }, (_, i) => userFace(i))}
                 settledKey={userSettled ? "s" : "r"}
@@ -284,11 +311,13 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
                 이기면 <b className="text-gold">{MULTIPLIER}배</b> · 비기면 <b className="text-gold">본전</b> · 지면 건 금화는 사라져요
               </p>
             </div>
+            <ItemPicker {...picks} />
+            {lucky && <p className="text-center text-xs font-bold text-[#d9c4ff]">🎲 행운의 주사위 보유 중: 이기지 못하면 다시 굴릴지 물어볼게요</p>}
             {broke ? (
               <p className="rounded-2xl bg-white/10 px-3 py-4 text-center text-sm font-bold">금화가 하나도 없어요…</p>
             ) : (
               <>
-                <BetAmount money={money} wanted={wanted} onChange={setWanted} hint={<span className="text-white/50"> → 이기면 {amount * MULTIPLIER}</span>} />
+                <BetAmount money={money} wanted={wanted} onChange={setWanted} hint={<span className="text-white/50"> → 이기면 {amount * MULTIPLIER * (picks.active.includes("charm") ? 2 : 1)}</span>} />
                 <button
                   type="button"
                   onClick={start}
@@ -332,6 +361,21 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
           </div>
         )}
 
+        {/* 행운의 주사위를 쓸까요? */}
+        {phase === "offer" && (
+          <div className="animate-pop mt-4 flex flex-col gap-2 rounded-2xl border-2 border-dashed border-[#b98cff]/70 bg-[#3a2066]/50 p-3">
+            <p className="text-center text-sm font-bold">
+              딜러 {dealerSum} · 공주 {userSum} — 행운의 주사위를 쓸까요? <span className="text-white/60">(1회용)</span>
+            </p>
+            <button type="button" onClick={reroll} className="rounded-full bg-gradient-to-b from-[#f3cf6b] to-gold py-3.5 text-lg font-extrabold text-[#2a1636] shadow-lg active:scale-95">
+              🍀 주사위 다시 굴리기
+            </button>
+            <button type="button" onClick={settle} className="rounded-full bg-white/15 py-3 font-bold active:scale-95">
+              이대로 결과 보기
+            </button>
+          </div>
+        )}
+
         {/* 결과 */}
         {phase === "result" && outcome && (
           <div className="animate-fade mt-4 flex flex-col gap-3">
@@ -355,6 +399,7 @@ export function DiceGame({ money, onMoney, onClose }: { money: number; onMoney: 
                 <dt className="border-t border-white/20 pt-1">남은 금화</dt>
                 <dd className="border-t border-white/20 pt-1 text-right font-bold tabular-nums text-gold">{money}</dd>
               </dl>
+              {outcome.result === "win" && outcome.pay > placed * MULTIPLIER && <p className="mt-2 text-center text-sm font-bold text-[#d9c4ff]">✨ 두 배 부적으로 금화를 두 배 받았어요!</p>}
             </div>
             {!broke && (
               <button type="button" onClick={again} className="w-full rounded-full bg-gradient-to-b from-[#f3cf6b] to-gold py-4 text-xl font-extrabold text-[#2a1636] shadow-lg active:scale-95">

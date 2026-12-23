@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/engine";
 import { BetAmount } from "./BetAmount";
+import { ItemPicker, useItemPicks, type ItemProps } from "./ItemPicker";
 
 const SYMBOLS = [
   { id: "lion", name: "라이언 왕관", src: "/casino/slot/lion.png", w: 231, h: 240, mult: 5 },
@@ -13,10 +14,16 @@ const SYMBOLS = [
   { id: "coins", name: "금화", src: "/casino/slot/coins.png", w: 240, h: 207, mult: 2 },
 ] as const;
 const LION = 0;
+const CHERRY = 2;
+/** 릴에 나오는 그림 (과일 제거권을 쓰면 체리가 빠져요) */
+const ALL = SYMBOLS.map((_, i) => i);
+const NO_FRUIT = ALL.filter((i) => i !== CHERRY);
 
 /** 당첨 확률: 라이언 왕관 3개 8%, 나머지 그림 3개 22% (그림마다 5.5%) */
 const P_LION = 0.08;
 const P_OTHER = 0.22;
+/** 그림이 5개에서 4개로 줄면 3개가 맞을 확률은 25/16배 */
+const FRUIT_BOOST = 25 / 16;
 
 /** 기계 그림(563×640)에서 릴 창 위치 (%) */
 const WINDOWS = [
@@ -45,23 +52,29 @@ const IDLE_GRID: Grid = [
 const rnd = (n: number) => Math.floor(Math.random() * n);
 
 /** 결과 뽑기 (레버를 당기는 이벤트 안에서만 불러요) */
-function rollGrid(): Grid {
+function rollGrid(noFruit: boolean): Grid {
+  const pool = noFruit ? NO_FRUIT : ALL;
+  const boost = noFruit ? FRUIT_BOOST : 1;
+  const any = () => pool[rnd(pool.length)];
   const r = Math.random();
   let mid: number[];
-  if (r < P_LION) mid = [LION, LION, LION];
-  else if (r < P_LION + P_OTHER) {
-    const s = 1 + rnd(SYMBOLS.length - 1);
+  if (r < P_LION * boost) mid = [LION, LION, LION];
+  else if (r < (P_LION + P_OTHER) * boost) {
+    const s = pool[1 + rnd(pool.length - 1)];
     mid = [s, s, s];
   } else {
-    do mid = [rnd(SYMBOLS.length), rnd(SYMBOLS.length), rnd(SYMBOLS.length)];
+    do mid = [any(), any(), any()];
     while (mid[0] === mid[1] && mid[1] === mid[2]);
   }
-  return mid.map((m) => [rnd(SYMBOLS.length), m, rnd(SYMBOLS.length)]);
+  return mid.map((m) => [any(), m, any()]);
 }
 
 const winOf = (g: Grid) => (g[0][1] === g[1][1] && g[1][1] === g[2][1] ? g[0][1] : null);
 
-export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: (n: number) => void; onClose: () => void }) {
+export function SlotGame({ money, onMoney, onClose, ...itemProps }: { money: number; onMoney: (n: number) => void; onClose: () => void } & ItemProps) {
+  const picks = useItemPicks("slot", itemProps);
+  /** 이번 판에 쓴 아이템 */
+  const [used, setUsed] = useState({ fruit: false, charm: false });
   const [phase, setPhase] = useState<Phase>("bet");
   const [wanted, setWanted] = useState(10);
   const [placed, setPlaced] = useState(0);
@@ -73,7 +86,7 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
   useEffect(() => {
     latest.current = { money, onMoney };
   });
-  const round = useRef({ grid: IDLE_GRID, amount: 0 });
+  const round = useRef({ grid: IDLE_GRID, amount: 0, charm: false });
 
   const amount = Math.max(0, Math.min(wanted, money));
   const broke = money < 1;
@@ -82,8 +95,12 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
 
   const spin = (bet: number) => {
     if (phase === "spin" || bet < 1 || bet > latest.current.money) return;
-    const g = rollGrid();
-    round.current = { grid: g, amount: bet };
+    const spent = picks.consume();
+    const fruit = spent.includes("fruit");
+    const charm = spent.includes("charm");
+    setUsed({ fruit, charm });
+    const g = rollGrid(fruit);
+    round.current = { grid: g, amount: bet, charm };
     setGrid(g);
     setStopped([false, false, false]);
     setPay(0);
@@ -103,7 +120,7 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
       setTimeout(() => setStopped([true, true, true]), last),
       setTimeout(() => {
         const w = winOf(g);
-        const p = w === null ? 0 : round.current.amount * SYMBOLS[w].mult;
+        const p = w === null ? 0 : round.current.amount * SYMBOLS[w].mult * (round.current.charm ? 2 : 1);
         if (p > 0) latest.current.onMoney(latest.current.money + p);
         setPay(p);
         setPhase("result");
@@ -120,6 +137,11 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
     return () => window.removeEventListener("keydown", key);
   }, [phase, onClose]);
 
+  /** 지금 화면에 적용되는 과일 제거 (시작 전에는 켜 둔 것, 그 뒤에는 쓴 것) */
+  const noFruit = phase === "bet" ? picks.active.includes("fruit") : used.fruit;
+  const strip = noFruit ? [...NO_FRUIT, NO_FRUIT[1]] : ALL;
+  /** 과일 제거권을 켜면 대기 화면의 체리도 왕관으로 바꿔 보여 줘요 */
+  const reels = noFruit ? grid.map((col) => col.map((s) => (s === CHERRY ? 1 : s))) : grid;
   const talk =
     phase === "bet"
       ? "가운데 줄 그림 3개가 같으면 당첨!"
@@ -175,14 +197,14 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
             >
               {stopped[i] ? (
                 <div key={`stop-${phase}`} className={cx("flex h-full flex-col", phase !== "bet" && "animate-reel-stop")}>
-                  {grid[i].map((s, row) => (
+                  {reels[i].map((s, row) => (
                     <Cell key={row} s={s} dim={row !== 1} glow={row === 1 && win !== null} />
                   ))}
                 </div>
               ) : (
                 <div className="animate-reel-spin flex h-[333.333%] flex-col blur-[1.5px]" style={{ animationDuration: `${0.32 + i * 0.04}s` }}>
-                  {[...SYMBOLS, ...SYMBOLS].map((_, k) => (
-                    <Cell key={k} s={(k + i * 2) % SYMBOLS.length} tall />
+                  {[...strip, ...strip].map((_, k) => (
+                    <Cell key={k} s={strip[(k + i * 2) % strip.length]} tall />
                   ))}
                 </div>
               )}
@@ -226,7 +248,7 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
           </span>
           <span className="text-white/30">|</span>
           <span className="flex items-center gap-0.5">
-            {SYMBOLS.slice(1).map((s) => (
+            {SYMBOLS.filter((s) => s.id !== "lion" && !(noFruit && s.id === "cherry")).map((s) => (
               <Image key={s.id} src={s.src} alt="" width={s.w} height={s.h} sizes="24px" className="h-5 w-auto" />
             ))}
             <span className="ml-1">×3 = <span className="text-gold">2배</span></span>
@@ -239,7 +261,8 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
             <p className="mt-4 rounded-2xl bg-white/10 px-3 py-4 text-center text-sm font-bold">금화가 하나도 없어요…</p>
           ) : (
             <div className="mt-4 flex flex-col gap-4">
-              <BetAmount money={money} wanted={wanted} onChange={setWanted} hint={<span className="text-white/50"> → 잭팟이면 {amount * 5}</span>} />
+              <ItemPicker {...picks} />
+              <BetAmount money={money} wanted={wanted} onChange={setWanted} hint={<span className="text-white/50"> → 잭팟이면 {amount * 5 * (picks.active.includes("charm") ? 2 : 1)}</span>} />
               <button
                 type="button"
                 onClick={() => spin(amount)}
@@ -268,7 +291,9 @@ export function SlotGame({ money, onMoney, onClose }: { money: number; onMoney: 
               <p className="mt-1 text-sm text-white/70">
                 건 금화 {placed} · 받은 금화 {pay} · 남은 금화 <b className="text-gold">{money}</b>
               </p>
+              {used.charm && win !== null && <p className="mt-1 text-sm font-bold text-[#d9c4ff]">✨ 두 배 부적으로 금화를 두 배 받았어요!</p>}
             </div>
+            <ItemPicker {...picks} />
             <button
               type="button"
               onClick={() => spin(placed)}

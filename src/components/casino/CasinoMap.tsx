@@ -18,12 +18,14 @@ import {
   type Point,
   type SpotId,
 } from "@/data/casino/map";
-import { PUNCH_GOLD, formatMoney, writeState, type CasinoState } from "@/lib/casino";
+import { itemById } from "@/data/casino/items";
+import { PUNCH_GOLD, buyItem, formatMoney, ownedItems, revive, spendItem, updateState, writeState, type CasinoState } from "@/lib/casino";
 import { cx } from "@/lib/engine";
 import { HAPPY_MONEY, JACKPOT_MONEY, type EndingId } from "@/data/casino/story";
 import { rollSeed } from "@/data/casino/race";
 import { CardGame } from "./CardGame";
 import { DiceGame } from "./DiceGame";
+import { FeatherModal, MERCHANT_SRC, ShopModal } from "./Merchant";
 import { MinesGame } from "./MinesGame";
 import { RaceGame } from "./RaceGame";
 import { SlotGame } from "./SlotGame";
@@ -92,15 +94,19 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
   const [openGame, setOpenGame] = useState<{ id: SpotId; seed: number } | null>(null);
   const [punchOpen, setPunchOpen] = useState(false);
   const lastDealerTap = useRef(-Infinity);
+  const [shopOpen, setShopOpen] = useState(false);
+  const owned = ownedItems(state);
 
   const princess = useRef<HTMLDivElement>(null);
   const pos = useRef(restPos);
   const queue = useRef<Point[]>([]);
   const keys = useRef<Dir[]>([]);
   const facingRef = useRef(facing);
-  const latest = useRef({ state, near, moving, openGame, confirmExit, punchOpen });
+  /** 창이 떠 있는 동안에는 공주가 움직이지 않아요 */
+  const blocked = !!openGame || confirmExit || punchOpen || shopOpen || state.money < 1;
+  const latest = useRef({ state, near, moving, blocked });
   useEffect(() => {
-    latest.current = { state, near, moving, openGame, confirmExit, punchOpen };
+    latest.current = { state, near, moving, blocked };
   });
 
   // 걷기: 방향키를 누르고 있거나, 클릭한 곳까지 경로가 남아 있으면 매 프레임 조금씩
@@ -174,7 +180,7 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
   // 키보드: 방향키 / WASD 로 걷고, 테이블 옆에서 Enter·Space 로 게임 열기
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (latest.current.openGame || latest.current.confirmExit || latest.current.punchOpen) return;
+      if (latest.current.blocked) return;
       const dir = KEY_DIR[e.key];
       if (dir) {
         e.preventDefault();
@@ -205,11 +211,15 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
   }, []);
 
   // 금화가 0개가 되거나 5000개를 넘으면 게임이 끝나요 (게임 창을 닫은 뒤에)
+  const hasFeather = owned.includes("feather");
+  const askFeather = !openGame && !punchOpen && state.money < 1 && hasFeather;
   useEffect(() => {
     if (openGame || punchOpen) return;
-    if (state.money < 1) onEnding("bankrupt");
-    else if (state.money >= JACKPOT_MONEY) onEnding("jackpot");
-  }, [openGame, punchOpen, state.money, onEnding]);
+    if (state.money < 1) {
+      // 부활의 깃털이 있으면 끝내기 전에 먼저 물어봐요
+      if (!hasFeather) onEnding("bankrupt");
+    } else if (state.money >= JACKPOT_MONEY) onEnding("jackpot");
+  }, [openGame, punchOpen, state.money, hasFeather, onEnding]);
 
   const goTo = (target: Point) => {
     keys.current = [];
@@ -225,6 +235,21 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
     queue.current = [];
     writeState({ ...state, money: state.money + PUNCH_GOLD, punched: true });
     setPunchOpen(true);
+  };
+
+  const openShop = () => {
+    keys.current = [];
+    queue.current = [];
+    setShopOpen(true);
+  };
+
+  /** 게임 창에 넘겨 주는 것들 */
+  const gameProps = {
+    money: state.money,
+    onMoney: (money: number) => updateState((s) => ({ ...s, money })),
+    onClose: () => setOpenGame(null),
+    items: owned,
+    onUseItem: (id: Parameters<typeof spendItem>[1]) => updateState((s) => spendItem(s, id)),
   };
 
   const clickTable = (id: SpotId) => {
@@ -261,6 +286,15 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
             남은 돈
           </span>
         </div>
+        {owned.length > 0 && (
+          <ul className="mx-1 flex min-w-0 flex-1 flex-wrap justify-center gap-0.5" aria-label="가진 아이템">
+            {owned.map((id) => (
+              <li key={id} className="relative size-6 sm:size-9" title={`${itemById(id).name}: ${itemById(id).desc}`}>
+                <Image src={itemById(id).src} alt={itemById(id).name} fill sizes="36px" loading="eager" className="object-contain" />
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="font-hand flex items-center gap-2 text-4xl font-bold tabular-nums text-gold"><span className="text-3xl" aria-hidden="true">🪙</span>{formatMoney(state.money)}</p>
       </div>
 
@@ -358,6 +392,18 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
             </>
           )}
         </div>
+
+        {/* 아이템 상인 */}
+        <button
+          type="button"
+          onClick={openShop}
+          aria-label="아이템 상인"
+          className="absolute z-20 flex flex-col items-center active:scale-95"
+          style={{ right: `${L.merchant.right}%`, top: `${L.merchant.top}%`, width: `${L.merchant.w}%` }}
+        >
+          <Image src={MERCHANT_SRC} alt="" width={362} height={480} sizes="80px" loading="eager" className="h-auto w-full drop-shadow-[0_0_8px_rgba(185,140,255,0.8)]" />
+          <span className="-mt-1 whitespace-nowrap rounded-full border border-[#b98cff] bg-black/80 px-2 py-0.5 text-[10px] font-bold text-[#e6d8ff] shadow sm:text-xs">아이템 상인</span>
+        </button>
 
         {/* 게임 테이블 */}
         {SPOTS.map((s) => {
@@ -462,22 +508,21 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
 
       {punchOpen && <PunchModal onClose={() => setPunchOpen(false)} />}
 
+      {shopOpen && <ShopModal state={state} onBuy={(id) => updateState((s) => buyItem(s, id))} onClose={() => setShopOpen(false)} />}
+
+      {askFeather && <FeatherModal onUse={() => updateState(revive)} onGiveUp={() => onEnding("bankrupt")} />}
+
       {openGame &&
         (openGame.id === "race" ? (
-          <RaceGame
-            initialSeed={openGame.seed}
-            money={state.money}
-            onMoney={(money) => writeState({ ...state, money })}
-            onClose={() => setOpenGame(null)}
-          />
+          <RaceGame initialSeed={openGame.seed} {...gameProps} />
         ) : openGame.id === "dice" ? (
-          <DiceGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
+          <DiceGame {...gameProps} />
         ) : openGame.id === "card" ? (
-          <CardGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
+          <CardGame {...gameProps} />
         ) : openGame.id === "slot" ? (
-          <SlotGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
+          <SlotGame {...gameProps} />
         ) : openGame.id === "mines" ? (
-          <MinesGame money={state.money} onMoney={(money) => writeState({ ...state, money })} onClose={() => setOpenGame(null)} />
+          <MinesGame {...gameProps} />
         ) : (
           <GameModal id={openGame.id} onClose={() => setOpenGame(null)} />
         ))}

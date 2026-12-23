@@ -64,18 +64,21 @@ function gauss(rng: Rng): number {
 // 경주 시뮬레이션
 // ---------------------------------------------------------------
 export const DT = 0.05;
+/** 응원 깃발은 출발선 앞 이 자리에 꽂혀 있고, 닿으면 빨라져요 */
+export const FLAG_AT = 0.25;
 /** 평균적으로 이 정도(초)면 한 바퀴를 돌아요 */
 const BASE_SECONDS = 12;
 const BASE_SPEED = 1 / BASE_SECONDS;
 const WANDER_TAU = 1.4;
 const WANDER_SIGMA = 0.26;
 
-export type EventKind = "boost" | "puddle" | "banana";
+export type EventKind = "boost" | "puddle" | "banana" | "flag";
 
 export const EVENT_INFO: Record<EventKind, { emoji: string; text: string; mult: number; sec: number }> = {
   boost: { emoji: "⚡", text: "부스터!", mult: 1.7, sec: 1.0 },
   puddle: { emoji: "💧", text: "물웅덩이!", mult: 0.5, sec: 1.4 },
   banana: { emoji: "🍌", text: "미끄러졌다!", mult: 0.1, sec: 0.7 },
+  flag: { emoji: "🚩", text: "응원 깃발!", mult: 1.6, sec: 1.5 },
 };
 
 export interface TrackEvent {
@@ -93,6 +96,9 @@ export interface Runner {
   events: TrackEvent[];
   fx: EventKind | null;
   fxLeft: number;
+  /** 응원 깃발: 아직 안 펄럭였으면 true, 효과가 남은 시간 (다른 이벤트와 겹쳐도 사라지지 않아요) */
+  flag: boolean;
+  flagLeft: number;
   /** 결승선에 들어온 시각 (아직이면 null) */
   finish: number | null;
 }
@@ -115,17 +121,20 @@ function rollEvents(rng: Rng): TrackEvent[] {
   return list.sort((a, b) => a.at - b.at);
 }
 
-export function newSim(conds: number[], rng: Rng): Sim {
+/** cheered: 응원 깃발을 받는 동물 번호 */
+export function newSim(conds: number[], rng: Rng, cheered: number | null = null): Sim {
   return {
     t: 0,
     order: [],
-    runners: conds.map((cond) => ({
+    runners: conds.map((cond, i) => ({
       p: 0,
       cond,
       wander: gauss(rng) * 0.12,
       events: rollEvents(rng),
       fx: null,
       fxLeft: 0,
+      flag: i === cheered,
+      flagLeft: 0,
       finish: null,
     })),
   };
@@ -153,11 +162,20 @@ export function stepSim(sim: Sim, rng: Rng): Trigger[] {
         triggers.push({ runner: i, kind: e.kind });
       }
     }
+    if (r.flag && r.p >= FLAG_AT) {
+      r.flag = false;
+      r.flagLeft = EVENT_INFO.flag.sec;
+      triggers.push({ runner: i, kind: "flag" });
+    }
     let m = r.cond * Math.min(1.5, Math.max(0.6, 1 + r.wander));
     if (r.fx) {
       m *= EVENT_INFO[r.fx].mult;
       r.fxLeft -= DT;
       if (r.fxLeft <= 0) r.fx = null;
+    }
+    if (r.flagLeft > 0) {
+      m *= EVENT_INFO.flag.mult;
+      r.flagLeft -= DT;
     }
     r.p += BASE_SPEED * m * DT;
     if (r.p >= 1) {

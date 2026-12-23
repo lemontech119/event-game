@@ -1,3 +1,4 @@
+import { ITEM_PRICE, REVIVE_GOLD, type ItemId } from "@/data/casino/items";
 import { SPOTS, type Place } from "@/data/casino/map";
 
 /** 공주가 들고 온 조그마한 돈 */
@@ -12,6 +13,8 @@ export interface CasinoState {
   place: Place;
   /** 딜러 라이언을 때려서 뻗었는지 (한 판에 한 번) */
   punched?: boolean;
+  /** 상인에게 산 아이템 (없으면 아직 재고가 있어요) */
+  items?: Partial<Record<ItemId, "owned" | "used">>;
 }
 
 /** 딜러 라이언을 때리면 얻는 금화 */
@@ -21,6 +24,26 @@ export const INITIAL: CasinoState = { version: 1, phase: "title", money: START_M
 
 export function newGame(): CasinoState {
   return { ...INITIAL, phase: "story" };
+}
+
+// ---------------------------------------------------------------
+// 아이템: 한 판에 하나씩만 팔고, 한 번 쓰면 끝
+// ---------------------------------------------------------------
+export const ownedItems = (s: CasinoState) => (Object.keys(s.items ?? {}) as ItemId[]).filter((id) => s.items?.[id] === "owned");
+
+/** 사고 나서도 금화가 1개는 남아야 해요 (0개가 되면 게임이 끝나니까요) */
+export const canBuy = (s: CasinoState, id: ItemId) => !s.items?.[id] && s.money > ITEM_PRICE;
+
+export function buyItem(s: CasinoState, id: ItemId): CasinoState {
+  return canBuy(s, id) ? { ...s, money: s.money - ITEM_PRICE, items: { ...s.items, [id]: "owned" } } : s;
+}
+
+export function spendItem(s: CasinoState, id: ItemId): CasinoState {
+  return s.items?.[id] === "owned" ? { ...s, items: { ...s.items, [id]: "used" } } : s;
+}
+
+export function revive(s: CasinoState): CasinoState {
+  return s.items?.feather === "owned" ? spendItem({ ...s, money: REVIVE_GOLD }, "feather") : s;
 }
 
 export const formatMoney = (n: number) => `${n.toLocaleString("ko-KR")} 골드`;
@@ -81,4 +104,8 @@ export function writeState(s: CasinoState): void {
     /* 저장 불가 환경에서는 메모리로만 */
   }
   listeners.forEach((l) => l());
+}
+/** 지금 저장된 값을 바탕으로 고쳐요. 한 번에 여러 번 바꿔도 서로 덮어쓰지 않아요 */
+export function updateState(change: (s: CasinoState) => CasinoState): void {
+  writeState(change(parseState(getSnapshot() || mem)));
 }

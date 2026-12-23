@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/engine";
 import { BetAmount } from "./BetAmount";
 import { ChestTable } from "./CasinoArt";
+import { ItemPicker, useItemPicks, type ItemProps } from "./ItemPicker";
 
 const CELLS = 9;
+/** 폭탄 수 (천사의 축복을 쓰면 하나가 천사로 바뀌어요) */
 const BOMBS = 4;
-const SAFE = CELLS - BOMBS;
 /** 천사를 찾을 때마다 두 배 */
 const mult = (n: number) => 2 ** n;
 
@@ -19,18 +20,21 @@ type Phase = "bet" | "play" | "end";
 type How = "bomb" | "cash" | "clear";
 
 /** 폭탄 자리를 섞어요 (클릭 같은 이벤트 안에서만 불러요) */
-function placeBombs(): boolean[] {
+function placeBombs(count: number): boolean[] {
   const idx = Array.from({ length: CELLS }, (_, i) => i);
   for (let i = idx.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [idx[i], idx[j]] = [idx[j], idx[i]];
   }
   const bombs = Array<boolean>(CELLS).fill(false);
-  idx.slice(0, BOMBS).forEach((i) => (bombs[i] = true));
+  idx.slice(0, count).forEach((i) => (bombs[i] = true));
   return bombs;
 }
 
-export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney: (n: number) => void; onClose: () => void }) {
+export function MinesGame({ money, onMoney, onClose, ...itemProps }: { money: number; onMoney: (n: number) => void; onClose: () => void } & ItemProps) {
+  const picks = useItemPicks("mines", itemProps);
+  /** 이번 판에 쓴 아이템 */
+  const [used, setUsed] = useState({ angel: false, charm: false });
   const [phase, setPhase] = useState<Phase>("bet");
   const [wanted, setWanted] = useState(10);
   const [placed, setPlaced] = useState(0);
@@ -48,7 +52,12 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
   const amount = Math.max(0, Math.min(wanted, money));
   const broke = money < 1;
   const found = opened.filter(Boolean).length;
-  const nowPay = placed * mult(found);
+  const blessed = phase === "bet" ? picks.active.includes("angel") : used.angel;
+  const bombCount = blessed ? BOMBS - 1 : BOMBS;
+  const safe = CELLS - bombCount;
+  const charm = phase === "bet" ? picks.active.includes("charm") : used.charm;
+  const bonus = charm ? 2 : 1;
+  const nowPay = placed * mult(found) * bonus;
 
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
@@ -60,7 +69,9 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
 
   const start = () => {
     if (phase !== "bet" || amount < 1) return;
-    setBombs(placeBombs());
+    const spent = picks.consume();
+    setUsed({ angel: spent.includes("angel"), charm: spent.includes("charm") });
+    setBombs(placeBombs(spent.includes("angel") ? BOMBS - 1 : BOMBS));
     setOpened(Array(CELLS).fill(false));
     setHit(null);
     setHow(null);
@@ -87,7 +98,7 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
     }
     const next = opened.map((o, k) => o || k === i);
     setOpened(next);
-    if (next.filter(Boolean).length === SAFE) finish("clear", placed * mult(SAFE));
+    if (next.filter(Boolean).length === safe) finish("clear", placed * mult(safe) * bonus);
   };
 
   const cashOut = () => {
@@ -106,7 +117,7 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
   const dealerMood = phase === "end" ? (how === "bomb" ? "coins" : "cheer") : "idle";
   const talk =
     phase === "bet"
-      ? "상자 9개 중 폭탄이 4개!\n천사만 골라 보세요 😇💣"
+      ? `상자 9개 중 폭탄이 ${bombCount}개!\n천사만 골라 보세요 😇💣`
       : phase === "play"
         ? found === 0
           ? "자, 하나 골라 보세요~ 😏"
@@ -163,7 +174,7 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
 
         {/* 배당 사다리 */}
         <ol className="mt-3 flex items-center justify-center gap-1.5 text-xs font-extrabold sm:text-sm" aria-label="배당">
-          {Array.from({ length: SAFE }, (_, i) => i + 1).map((n) => (
+          {Array.from({ length: safe }, (_, i) => i + 1).map((n) => (
             <li
               key={n}
               className={cx(
@@ -220,13 +231,14 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
               <p>
                 😇 천사를 찾을 때마다 <b className="text-gold">2배</b>! 💣 폭탄을 열면 건 금화가 사라져요
               </p>
-              <p className="mt-1">언제든 &quot;지금 정산&quot;으로 챙길 수 있어요 · 천사는 {SAFE}명, 폭탄은 {BOMBS}개</p>
+              <p className="mt-1">언제든 &quot;지금 정산&quot;으로 챙길 수 있어요 · 천사는 {safe}명, 폭탄은 {bombCount}개</p>
             </div>
+            <ItemPicker {...picks} />
             {broke ? (
               <p className="rounded-2xl bg-white/10 px-3 py-4 text-center text-sm font-bold">금화가 하나도 없어요…</p>
             ) : (
               <>
-                <BetAmount money={money} wanted={wanted} onChange={setWanted} hint={<span className="text-white/50"> → 천사 1명 = {amount * 2}</span>} />
+                <BetAmount money={money} wanted={wanted} onChange={setWanted} hint={<span className="text-white/50"> → 천사 1명 = {amount * 2 * bonus}</span>} />
                 <button
                   type="button"
                   onClick={start}
@@ -244,7 +256,7 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
         {phase === "play" && (
           <div className="mt-4 flex flex-col gap-2">
             <p className="text-center text-sm font-bold text-white/70">
-              건 금화 <span className="font-hand text-2xl text-gold">{placed}</span> · 남은 상자 {CELLS - found}개 중 폭탄 {BOMBS}개
+              건 금화 <span className="font-hand text-2xl text-gold">{placed}</span> · 남은 상자 {CELLS - found}개 중 폭탄 {bombCount}개
             </p>
             <button
               type="button"
@@ -278,6 +290,7 @@ export function MinesGame({ money, onMoney, onClose }: { money: number; onMoney:
                 <dt className="border-t border-white/20 pt-1">남은 금화</dt>
                 <dd className="border-t border-white/20 pt-1 text-right font-bold tabular-nums text-gold">{money}</dd>
               </dl>
+              {used.charm && pay > 0 && <p className="mt-2 text-center text-sm font-bold text-[#d9c4ff]">✨ 두 배 부적으로 금화를 두 배 받았어요!</p>}
             </div>
             <button type="button" onClick={again} className="rounded-full bg-gradient-to-b from-gold to-[#d9a428] py-3.5 text-lg font-extrabold text-[#2a1636] shadow-lg active:scale-95">
               한 판 더!
