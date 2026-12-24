@@ -15,6 +15,8 @@ export interface CasinoState {
   punched?: boolean;
   /** 뻗은 라이언을 밟아서 금화를 더 챙겼는지 (한 판에 한 번) */
   stomped?: boolean;
+  /** 이 판에서 미니게임에 한 번이라도 배팅했는지 */
+  played?: boolean;
   /** 상인에게 산 아이템 (없으면 아직 재고가 있어요) */
   items?: Partial<Record<ItemId, "owned" | "used">>;
   /** 카지노 맵 첫 입장 안내를 봤는지 (한 판에 한 번) */

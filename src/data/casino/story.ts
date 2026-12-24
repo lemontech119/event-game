@@ -37,7 +37,7 @@ export const OPENING: StoryScene[] = [
 // ---------------------------------------------------------------
 // 엔딩
 // ---------------------------------------------------------------
-export type EndingId = "bankrupt" | "jackpot" | "sad" | "happy" | "kicked";
+export type EndingId = "bankrupt" | "jackpot" | "sad" | "happy" | "kicked" | "wholesome";
 
 export const ENDINGS: Record<EndingId, StoryScene[]> = {
   /** 금화가 0개가 되면 */
@@ -69,6 +69,12 @@ export const ENDINGS: Record<EndingId, StoryScene[]> = {
     { image: "/casino/ending-kicked.jpg", text: "쓰러진 라이언을 자꾸 건드리다 보니, 카지노 경비 곰들이 달려왔습니다." },
     { image: "/casino/ending-kicked.jpg", text: "공주님은 두 곰에게 양팔을 붙잡힌 채, 레드 카펫 밖으로 끌려 나갔습니다." },
     { image: "/casino/ending-kicked.jpg", speaker: "공주", text: "아니, 놔요! 나 아직 더 딸 수 있다고!!", caption: "HIDDEN ENDING · 출입 금지! 카지노에서 쫓겨난 공주님" },
+  ],
+  /** 미니게임을 한 번도 안 하고 시작 금화 그대로 나가면 (숨겨진 노도박 엔딩) */
+  wholesome: [
+    { image: "/casino/ending-wholesome.jpg", text: "공주님은 카지노 문을 열고… 한 판도 하지 않은 채, 들고 온 금화 그대로 돌아갔습니다." },
+    { image: "/casino/ending-wholesome.jpg", text: "신도림 왕국으로 돌아와, 아늑한 카페에서 부지런히 아르바이트를 하며 금화를 모았습니다." },
+    { image: "/casino/ending-wholesome.jpg", speaker: "공주", text: "역시 도박은 안 돼! 정직하게 일해서 빚을 갚아야지!", caption: "HIDDEN ENDING · 건전한 공주님" },
   ],
 };
 
