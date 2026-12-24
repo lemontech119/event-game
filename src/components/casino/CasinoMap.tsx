@@ -19,7 +19,7 @@ import {
   type SpotId,
 } from "@/data/casino/map";
 import { itemById } from "@/data/casino/items";
-import { PUNCH_GOLD, STOMP_GOLD, buyItem, formatMoney, ownedItems, revive, spendItem, updateState, writeState, type CasinoState } from "@/lib/casino";
+import { PUNCH_GOLD, START_MONEY, STOMP_GOLD, buyItem, formatMoney, ownedItems, revive, spendItem, updateState, writeState, type CasinoState } from "@/lib/casino";
 import { cx } from "@/lib/engine";
 import { HAPPY_MONEY, JACKPOT_MONEY, type EndingId } from "@/data/casino/story";
 import { rollSeed } from "@/data/casino/race";
@@ -263,13 +263,19 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
     setShopOpen(true);
   };
 
-  /** 게임 창에 넘겨 주는 것들 */
+  /** 게임 창에 넘겨 주는 것들 — 배팅/정산으로 금화가 바뀌면 이 판에 플레이한 걸로 표시 */
   const gameProps = {
     money: state.money,
-    onMoney: (money: number) => updateState((s) => ({ ...s, money })),
+    onMoney: (money: number) => updateState((s) => ({ ...s, money, played: true })),
     onClose: () => setOpenGame(null),
     items: owned,
     onUseItem: (id: Parameters<typeof spendItem>[1]) => updateState((s) => spendItem(s, id)),
+  };
+
+  /** 출구로 나갈 때: 노도박이면 숨겨진 건전 엔딩, 아니면 금화로 해피/새드 */
+  const exitEnding = (): EndingId => {
+    if (!state.played && state.money === START_MONEY && !state.punched && !state.stomped) return "wholesome";
+    return state.money >= HAPPY_MONEY ? "happy" : "sad";
   };
 
   const clickTable = (id: SpotId) => {
@@ -534,7 +540,7 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
               </button>
               <button
                 type="button"
-                onClick={() => onEnding(state.money >= HAPPY_MONEY ? "happy" : "sad")}
+                onClick={() => onEnding(exitEnding())}
                 className="rounded-full bg-gradient-to-b from-[#f3cf6b] to-gold py-3 font-extrabold text-[#2a1636] active:scale-95"
               >
                 나갈래요
