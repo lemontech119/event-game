@@ -13,6 +13,8 @@ export interface CasinoState {
   place: Place;
   /** 딜러 라이언을 때려서 뻗었는지 (한 판에 한 번) */
   punched?: boolean;
+  /** 뻗은 라이언을 밟아서 금화를 더 챙겼는지 (한 판에 한 번) */
+  stomped?: boolean;
   /** 상인에게 산 아이템 (없으면 아직 재고가 있어요) */
   items?: Partial<Record<ItemId, "owned" | "used">>;
   /** 카지노 맵 첫 입장 안내를 봤는지 (한 판에 한 번) */
@@ -21,6 +23,8 @@ export interface CasinoState {
 
 /** 딜러 라이언을 때리면 얻는 금화 */
 export const PUNCH_GOLD = 30;
+/** 뻗은 딜러 라이언을 밟으면 얻는 금화 */
+export const STOMP_GOLD = 10;
 
 export const INITIAL: CasinoState = { version: 1, phase: "title", money: START_MONEY, place: "entrance" };
 
