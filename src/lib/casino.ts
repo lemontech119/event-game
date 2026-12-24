@@ -15,6 +15,8 @@ export interface CasinoState {
   punched?: boolean;
   /** 상인에게 산 아이템 (없으면 아직 재고가 있어요) */
   items?: Partial<Record<ItemId, "owned" | "used">>;
+  /** 카지노 맵 첫 입장 안내를 봤는지 (한 판에 한 번) */
+  guideSeen?: boolean;
 }
 
 /** 딜러 라이언을 때리면 얻는 금화 */
