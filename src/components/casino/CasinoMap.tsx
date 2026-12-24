@@ -96,6 +96,8 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
   const lastDealerTap = useRef(-Infinity);
   const [shopOpen, setShopOpen] = useState(false);
   const owned = ownedItems(state);
+  /** 이 판에서 맵 안내를 아직 안 봤으면 처음 한 번 띄워요 */
+  const guideOpen = !state.guideSeen;
 
   const princess = useRef<HTMLDivElement>(null);
   const pos = useRef(restPos);
@@ -103,7 +105,7 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
   const keys = useRef<Dir[]>([]);
   const facingRef = useRef(facing);
   /** 창이 떠 있는 동안에는 공주가 움직이지 않아요 */
-  const blocked = !!openGame || confirmExit || punchOpen || shopOpen || state.money < 1;
+  const blocked = !!openGame || confirmExit || punchOpen || shopOpen || guideOpen || state.money < 1;
   const latest = useRef({ state, near, moving, blocked });
   useEffect(() => {
     latest.current = { state, near, moving, blocked };
@@ -257,6 +259,14 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
     else goTo(L.spots[id].stand);
   };
 
+  /** 출구 문: 입구에 서 있으면 바로 확인 창, 아니면 입구까지 걸어가요 */
+  const clickDoor = () => {
+    if (!moving && near === "entrance") setConfirmExit(true);
+    else goTo(L.entrance);
+  };
+
+  const dismissGuide = () => updateState((s) => ({ ...s, guideSeen: true }));
+
   const clickFloor = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -353,18 +363,26 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
           />
         ))}
 
-        {/* 입구 */}
-        <div
-          className="pointer-events-none absolute bottom-0 left-1/2 flex h-[8%] -translate-x-1/2 overflow-hidden rounded-t-[40%] border-x-4 border-t-4 border-gold bg-gradient-to-b from-[#ffcf4a] to-[#a87b22] shadow-[0_0_18px_rgba(255,214,102,0.6)]"
+        {/* 입구 · 출구 (눌러서 나가기) — 라벨은 문 안쪽에 두어 공주 발과 안 겹치게 */}
+        <button
+          type="button"
+          onClick={clickDoor}
+          aria-label={!moving && near === "entrance" ? "나가기 확인" : "출구로 이동"}
+          className="absolute bottom-0 left-1/2 z-20 h-[8%] -translate-x-1/2 touch-manipulation active:scale-95"
           style={{ width: `${L.door.w}%` }}
         >
-          <span className="flex flex-1 items-center justify-end border-r-2 border-[#6b4a12] pr-1">
-            <span className="block h-[40%] w-1 rounded-full bg-[#6b4a12]" />
+          <span className="flex h-full w-full overflow-hidden rounded-t-[40%] border-x-4 border-t-4 border-gold bg-gradient-to-b from-[#ffcf4a] to-[#a87b22] shadow-[0_0_18px_rgba(255,214,102,0.6)]">
+            <span className="flex flex-1 items-center justify-end border-r-2 border-[#6b4a12] pr-1">
+              <span className="block h-[40%] w-1 rounded-full bg-[#6b4a12]" />
+            </span>
+            <span className="flex flex-1 items-center pl-1">
+              <span className="block h-[40%] w-1 rounded-full bg-[#6b4a12]" />
+            </span>
           </span>
-          <span className="flex flex-1 items-center pl-1">
-            <span className="block h-[40%] w-1 rounded-full bg-[#6b4a12]" />
+          <span className="pointer-events-none absolute left-1/2 top-[42%] z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border border-gold/70 bg-black/80 px-2 py-0.5 text-[10px] font-bold text-[#ffe9a8] shadow sm:text-xs">
+            출구 · 나가기
           </span>
-        </div>
+        </button>
         <VelvetRope className="pointer-events-none absolute bottom-[1%]" style={{ left: `${50 - L.door.w / 2 - L.door.rope - 1}%`, width: `${L.door.rope}%` }} />
         <VelvetRope className="pointer-events-none absolute bottom-[1%]" style={{ left: `${50 + L.door.w / 2 + 1}%`, width: `${L.door.rope}%` }} />
 
@@ -480,7 +498,9 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
         처음 화면으로
       </button>
 
-      {confirmExit && !openGame && (
+      {guideOpen && <GuideModal onClose={dismissGuide} />}
+
+      {confirmExit && !openGame && !guideOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
           <div className="animate-pop w-full max-w-sm rounded-3xl border-4 border-gold bg-gradient-to-b from-[#2a1636] to-[#120c2c] p-6 text-center text-white shadow-2xl">
             <p className="text-5xl" aria-hidden="true">
@@ -526,6 +546,61 @@ function MapView({ L, wide, state, onExit, onEnding }: { L: MapLayout; wide: boo
         ) : (
           <GameModal id={openGame.id} onClose={() => setOpenGame(null)} />
         ))}
+    </div>
+  );
+}
+
+/** 카지노 맵에 처음 들어올 때 한 번 보여주는 안내 */
+function GuideModal({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="카지노 안내">
+      <div className="animate-pop w-full max-w-sm rounded-3xl border-4 border-gold bg-gradient-to-b from-[#2a1636] to-[#120c2c] p-6 text-center text-white shadow-2xl">
+        <p className="text-5xl" aria-hidden="true">
+          ♠
+        </p>
+        <p className="font-hand mt-2 text-4xl font-bold text-gold">라이언 카지노</p>
+        <ul className="mt-4 space-y-2.5 break-keep text-left text-sm leading-relaxed text-white/80">
+          <li className="flex gap-2">
+            <span className="shrink-0 text-gold" aria-hidden="true">
+              ·
+            </span>
+            <span>테이블을 눌러 게임을 하고 금화를 모아 보세요.</span>
+          </li>
+          <li className="flex gap-2">
+            <span className="shrink-0 text-gold" aria-hidden="true">
+              ·
+            </span>
+            <span>
+              아래쪽 <b className="text-gold">출구 · 나가기</b> 문으로 나가면 게임이 끝나고, 지금 가진 금화로 결말이 나와요.
+            </span>
+          </li>
+          <li className="flex gap-2">
+            <span className="shrink-0 text-gold" aria-hidden="true">
+              ·
+            </span>
+            <span>금화가 0개가 되거나 5,000개에 도달하면 자동으로 끝나요.</span>
+          </li>
+        </ul>
+        <button
+          type="button"
+          onClick={onClose}
+          autoFocus
+          className="mt-5 w-full rounded-full bg-gradient-to-b from-[#f3cf6b] to-gold py-3 font-extrabold text-[#2a1636] shadow-lg active:scale-95"
+        >
+          알겠어요
+        </button>
+      </div>
     </div>
   );
 }
