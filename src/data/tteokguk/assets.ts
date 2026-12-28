@@ -1,10 +1,19 @@
-import type { BackgroundKey, CloseupKey, PortraitKey } from "./types";
+import type { BackgroundKey, CloseupKey, EvidenceId, PortraitKey } from "./types";
+import { EVIDENCE_LIST } from "./evidence";
 
 export const GAME_TITLE = "역전 떡국";
 export const GAME_SUBTITLE = "사라진 황금 만두 사건";
 export const GAME_BADGE = "2027 신년 특집 추리 게임";
 
 export const LOCATION_BANNER = "2027년 1월 1일 오전 8:10 · 왕궁 구치소 면회실";
+
+export const EVIDENCE_IMAGES: Record<EvidenceId, string> = Object.fromEntries(
+  EVIDENCE_LIST.map((e) => [e.id, `/tteokguk/evidence/${e.id}.png`]),
+) as Record<EvidenceId, string>;
+
+export function evidenceImage(id: EvidenceId): string {
+  return EVIDENCE_IMAGES[id];
+}
 
 export const PORTRAITS: Record<PortraitKey, string> = {
   "princess-dress-normal": "/tteokguk/01-princess-dress-normal.png",
@@ -78,4 +87,5 @@ export const ALL_IMAGE_SRCS = [
   ...Object.values(PORTRAITS),
   ...Object.values(BACKGROUNDS),
   ...Object.values(CLOSEUPS),
+  ...Object.values(EVIDENCE_IMAGES),
 ];

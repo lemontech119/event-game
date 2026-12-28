@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BACKGROUNDS } from "@/data/tteokguk/assets";
+import { BACKGROUNDS, evidenceImage } from "@/data/tteokguk/assets";
 import { COURT_CHOICES, roundDef } from "@/data/tteokguk/court";
 import { EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
 import type {
@@ -331,21 +331,38 @@ function PresentModal({
         <ul className="space-y-1.5">
           {owned.map((id, index) => {
             const e = evidenceById(id);
+            const desc =
+              invest.evidence[id]?.updated && e.updatedDescription
+                ? e.updatedDescription
+                : e.description;
             return (
               <li key={id}>
                 <button
                   type="button"
                   onClick={() => onPick(id)}
-                  className="flex w-full items-center justify-between rounded-lg border border-[#c9a227]/40 bg-[#0d1528] px-3 py-2.5 text-left text-sm font-bold text-[#f5e6b8] active:scale-95"
+                  className="flex w-full items-start gap-2.5 rounded-lg border border-[#c9a227]/40 bg-[#0d1528] px-2.5 py-2 text-left active:scale-95"
                 >
-                  <span>
-                    {index + 1}. {e.name}
-                  </span>
-                  {invest.evidence[id]?.updated && (
-                    <span className="rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">
-                      갱신
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={evidenceImage(id)}
+                    alt=""
+                    className="h-12 w-12 shrink-0 rounded-lg border border-amber-400/40 object-cover"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-bold text-[#f5e6b8]">
+                        {index + 1}. {e.name}
+                      </span>
+                      {invest.evidence[id]?.updated && (
+                        <span className="shrink-0 rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">
+                          갱신
+                        </span>
+                      )}
                     </span>
-                  )}
+                    <span className="mt-0.5 line-clamp-2 text-[11px] font-normal leading-snug text-[#d4c9a8]">
+                      {desc}
+                    </span>
+                  </span>
                 </button>
               </li>
             );
