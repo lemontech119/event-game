@@ -230,6 +230,12 @@ export interface EvidenceProgress {
   updated: boolean;
 }
 
+/** 조사 모드 상시 대사창에만 보이는 논블로킹 안내 (빈 곳 관찰·힌트) */
+export interface ExamineNote {
+  id: string;
+  text: string;
+}
+
 export interface InvestigateState {
   locationId: LocationId;
   closeup: CloseupKey | null;
@@ -238,6 +244,11 @@ export interface InvestigateState {
   flags: InvestigateFlags;
   toast: string | null;
   dialogue: DialogueLine[] | null;
+  /**
+   * 조사 모드 안내 문구 (빈 곳 관찰·힌트).
+   * dialogue 와 달리 터치/커맨드를 잠그지 않는다.
+   */
+  examineNote: ExamineNote | null;
   /** 대화/제시 중 선택된 NPC */
   activeNpc: NpcId | null;
   /** 제시 모드에서 고른 증거 */

@@ -41,6 +41,7 @@ export function createInvestigateState(): InvestigateState {
     flags: { ...DEFAULT_FLAGS },
     toast: "증거품 획득! 『변호사 배지』",
     dialogue: KITCHEN_INTRO,
+    examineNote: null,
     activeNpc: "tori",
     presentEvidence: null,
     showRecord: false,
@@ -153,6 +154,7 @@ export function setMode(state: InvestigateState, mode: CommandMode): Investigate
     activeNpc: mode === "talk" || mode === "present" ? state.activeNpc : null,
     presentEvidence: null,
     dialogue: null,
+    examineNote: null,
   };
 }
 
@@ -163,13 +165,14 @@ export function moveTo(state: InvestigateState, locationId: LocationId): Investi
     closeup: null,
     mode: "idle",
     dialogue: null,
+    examineNote: null,
     activeNpc: null,
     presentEvidence: null,
   };
 }
 
 export function exitCloseup(state: InvestigateState): InvestigateState {
-  return { ...state, closeup: null, mode: "idle", dialogue: null };
+  return { ...state, closeup: null, mode: "idle", dialogue: null, examineNote: null };
 }
 
 export function clearToast(state: InvestigateState): InvestigateState {
@@ -188,7 +191,7 @@ export function clearDialogue(state: InvestigateState): InvestigateState {
   };
 }
 
-/** 빈 곳 관찰 — 조사 모드를 유지한 채 짧은 대사만 재생 (초상화 없이 대사창만) */
+/** 빈 곳 관찰 — 논블로킹 안내 문구만 갱신 (터치·커맨드 유지) */
 export function observeEmpty(
   state: InvestigateState,
   text: string,
@@ -196,19 +199,15 @@ export function observeEmpty(
   return {
     ...state,
     mode: "examine",
-    dialogue: [
-      {
-        id: `obs-${Date.now()}`,
-        speaker: "princess",
-        speakerLabel: "공주님",
-        text,
-      },
-    ],
+    examineNote: {
+      id: `obs-${Date.now()}`,
+      text,
+    },
     activeNpc: null,
   };
 }
 
-/** 조사 힌트 말풍선 (자동 표시 금지 — 버튼에서만 호출) */
+/** 조사 힌트 — 논블로킹 안내 문구 (자동 표시 금지 — 버튼에서만 호출) */
 export function showExamineHint(
   state: InvestigateState,
   text: string,
@@ -216,14 +215,10 @@ export function showExamineHint(
   return {
     ...state,
     mode: "examine",
-    dialogue: [
-      {
-        id: `hint-${Date.now()}`,
-        speaker: "princess",
-        speakerLabel: "공주님",
-        text,
-      },
-    ],
+    examineNote: {
+      id: `hint-${Date.now()}`,
+      text,
+    },
     activeNpc: null,
   };
 }
@@ -294,6 +289,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
       closeup: hotspot.closeup,
       mode: "examine",
       dialogue: hotspot.lines ?? null,
+      examineNote: null,
       activeNpc: null,
     };
   }
@@ -304,6 +300,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
       ...state,
       flags: { ...state.flags, ribbonBoxChecked: true, chocoRibbonTopic: true },
       dialogue: hotspot.lines ?? null,
+      examineNote: null,
       toast: "쪼꼬와 ‘여분 리본’에 대해 대화할 수 있게 되었다!",
       mode: "idle",
     };
@@ -312,7 +309,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
   // 잼 병 비교
   if (hotspot.id === "c3-jam") {
     const { state: next, lines } = jamExamineLines(state);
-    return { ...next, dialogue: lines, mode: "idle" };
+    return { ...next, dialogue: lines, examineNote: null, mode: "idle" };
   }
 
   // 증거 획득
@@ -323,6 +320,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
       return {
         ...state,
         dialogue: hotspot.alreadyLines ?? hotspot.lines ?? null,
+        examineNote: null,
         mode: "idle",
       };
     }
@@ -332,6 +330,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
     return {
       ...next,
       dialogue: hotspot.lines ?? null,
+      examineNote: null,
       mode: "idle",
     };
   }
@@ -339,6 +338,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
   return {
     ...state,
     dialogue: hotspot.lines ?? null,
+    examineNote: null,
     mode: "idle",
   };
 }

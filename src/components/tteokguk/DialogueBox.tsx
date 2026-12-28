@@ -9,10 +9,13 @@ export function DialogueBox({
   line,
   onNext,
   className,
+  showAdvance = true,
 }: {
   line: DialogueLine;
   onNext: () => void;
   className?: string;
+  /** false면 ▼ 진행 화살표를 숨김 (조사 모드 안내 문구 등) */
+  showAdvance?: boolean;
 }) {
   const { shown, done, reveal } = useTypewriter(line.text, 34);
   const hasSpeaker = Boolean(line.speakerLabel);
@@ -43,7 +46,7 @@ export function DialogueBox({
         {!done && <span className="animate-blink ml-0.5 inline-block text-gold">▌</span>}
       </span>
 
-      {done && (
+      {done && showAdvance && (
         <span className="animate-blink absolute bottom-2 right-4 text-lg text-[#e8c56a]" aria-hidden>
           ▼
         </span>
