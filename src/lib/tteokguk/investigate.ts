@@ -180,12 +180,68 @@ export function clearDialogue(state: InvestigateState): InvestigateState {
   return {
     ...state,
     dialogue: null,
-    /** 클로즈업 안이면 조사 모드 유지해서 핫스팟이 바로 보이게 */
-    mode: state.closeup ? "examine" : "idle",
+    /** 클로즈업·조사 모드면 유지 (빈 곳 관찰 후에도 조사 계속) */
+    mode: state.closeup || state.mode === "examine" ? "examine" : "idle",
     flags: { ...state.flags, kitchenIntroDone: true },
     activeNpc: null,
     presentEvidence: null,
   };
+}
+
+/** 빈 곳 관찰 — 조사 모드를 유지한 채 짧은 대사만 재생 (초상화 없이 대사창만) */
+export function observeEmpty(
+  state: InvestigateState,
+  text: string,
+): InvestigateState {
+  return {
+    ...state,
+    mode: "examine",
+    dialogue: [
+      {
+        id: `obs-${Date.now()}`,
+        speaker: "princess",
+        speakerLabel: "공주님",
+        text,
+      },
+    ],
+    activeNpc: null,
+  };
+}
+
+/** 조사 힌트 말풍선 (자동 표시 금지 — 버튼에서만 호출) */
+export function showExamineHint(
+  state: InvestigateState,
+  text: string,
+): InvestigateState {
+  return {
+    ...state,
+    mode: "examine",
+    dialogue: [
+      {
+        id: `hint-${Date.now()}`,
+        speaker: "princess",
+        speakerLabel: "공주님",
+        text,
+      },
+    ],
+    activeNpc: null,
+  };
+}
+
+/** 이미 조사를 끝낸 핫스팟인지 (체크 배지용) */
+export function isHotspotDone(state: InvestigateState, hotspot: Hotspot): boolean {
+  if (hotspot.evidenceId) {
+    return Boolean(state.evidence[hotspot.evidenceId]?.obtained);
+  }
+  if (hotspot.id === "c3-jam") return state.flags.seenJamStickers;
+  if (hotspot.id === "c4-box") return state.flags.ribbonBoxChecked;
+  if (hotspot.kind === "closeup" && hotspot.closeup) {
+    const nested =
+      LOCATIONS[state.locationId].closeups[hotspot.closeup]?.hotspots ?? [];
+    if (nested.length === 0) return false;
+    return nested.every((h) => isHotspotDone(state, h));
+  }
+  return false;
 }
 
 export function openRecord(state: InvestigateState, open: boolean): InvestigateState {

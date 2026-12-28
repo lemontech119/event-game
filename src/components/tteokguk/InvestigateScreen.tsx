@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BACKGROUNDS, CLOSEUPS } from "@/data/tteokguk/assets";
 import { EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
-import { getActiveHotspots } from "@/data/tteokguk/locations";
+import {
+  getActiveHotspots,
+  getEmptyObservations,
+  getExamineHint,
+} from "@/data/tteokguk/locations";
 import type {
+  DialogueLine,
   EvidenceId,
   InvestigateState,
   LocationId,
@@ -17,16 +22,19 @@ import {
   compareEvidence,
   examineHotspot,
   exitCloseup,
+  isHotspotDone,
   LOCATIONS,
   LOCATION_ORDER,
   locationName,
   moveTo,
   NPCS,
+  observeEmpty,
   obtainedCount,
   openRecord,
   presentToNpc,
   selectRecordDetail,
   setMode,
+  showExamineHint,
   startPresent,
   startTalk,
   talkTopic,
@@ -51,16 +59,12 @@ export function InvestigateScreen({
   const closeupDef = state.closeup ? loc.closeups[state.closeup] : undefined;
   const stageSrc = closeupDef ? CLOSEUPS[closeupDef.image] : BACKGROUNDS[loc.background];
   const hotspots = useMemo(() => getActiveHotspots(loc, closeupDef), [loc, closeupDef]);
-  const obtained = useMemo(() => {
-    const s = new Set<string>();
-    for (const id of [...EVIDENCE_ORDER, "candlestick" as EvidenceId]) {
-      if (state.evidence[id]?.obtained) s.add(id);
-    }
-    return s;
-  }, [state.evidence]);
+  const observeCursor = useRef<Record<string, number>>({});
 
   const ready = canDepart(state);
   const n = obtainedCount(state);
+  const hasDialogue = Boolean(state.dialogue && state.dialogue.length > 0);
+  const examining = state.mode === "examine";
 
   // 토스트 자동 숨김
   useEffect(() => {
@@ -69,13 +73,66 @@ export function InvestigateScreen({
     return () => window.clearTimeout(t);
   }, [state.toast, setState]);
 
+  const guideLine = useMemo((): DialogueLine => {
+    if (examining) {
+      return {
+        id: "guide-examine",
+        speaker: "princess",
+        speakerLabel: "공주님",
+        portrait: "princess-confident",
+        text: state.closeup
+          ? "확대된 장면을 살펴보자. 수상한 곳을 직접 터치해!"
+          : "어디를 조사해볼까? 수상한 곳을 직접 터치해보자!",
+      };
+    }
+    const ambience: Record<LocationId, string> = {
+      detention: "라이언이 기다려. 현장으로 가서 단서를 모으자.",
+      kitchen: "왕국 대주방… 분홍빛 수증기와 달콤한 냄새가 뒤섞여 있어.",
+      storeroom: "얼음 창고의 차가운 공기가 볼을 스친다.",
+      dessert: "달콤한 향이 가득한 디저트 작업실이야.",
+      banquet: "신년 연회장. 화려하지만 어딘가 수상해.",
+      guard: "경비 초소. 일지와 시계가 진실을 말해 줄지도.",
+    };
+    return {
+      id: "guide-idle",
+      speaker: "princess",
+      speakerLabel: "공주님",
+      portrait: "princess-thinking",
+      text: ambience[state.locationId] ?? "커맨드를 골라 조사를 이어가자.",
+    };
+  }, [examining, state.closeup, state.locationId]);
+
+  const onEmptyTap = () => {
+    const key = `${state.locationId}:${state.closeup ?? "room"}`;
+    const pool = getEmptyObservations(state.locationId, state.closeup);
+    const idx = observeCursor.current[key] ?? 0;
+    observeCursor.current[key] = (idx + 1) % pool.length;
+    const text = pool[idx] ?? pool[0];
+    setState((s) => observeEmpty(s, text));
+  };
+
+  const onHint = () => {
+    const text = getExamineHint(state.locationId, state.closeup);
+    setState((s) => showExamineHint(s, text));
+  };
+
+  const showCommands =
+    !hasDialogue &&
+    state.mode !== "talk" &&
+    state.mode !== "present" &&
+    state.mode !== "move";
+
+  const showSubPanel =
+    !hasDialogue &&
+    (state.mode === "talk" || state.mode === "present" || state.mode === "move");
+
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <AmbientBackdrop hintSrc={stageSrc} />
 
-      <div className="relative z-10 flex flex-1 flex-col px-2.5 pb-3 pt-2 sm:px-3">
+      <div className="relative z-10 flex flex-1 flex-col gap-3 px-2.5 pb-3 pt-2 sm:px-3">
         {/* 상단 바 */}
-        <div className="mb-2 flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <div className="min-w-0 flex-1 rounded-lg border border-[#c9a227]/70 bg-[#0d1528]/90 px-2 py-1.5">
             <p className="truncate text-xs font-extrabold text-[#f5e6b8]">{locationName(state.locationId)}</p>
           </div>
@@ -101,26 +158,18 @@ export function InvestigateScreen({
           </button>
         </div>
 
-        {/* 스테이지 */}
+        {/* 스테이지 — 16:9 유지, 잘림 없음 */}
         <div className="relative shrink-0">
           <StageFrame src={stageSrc} priority>
-            {state.mode === "examine" && !state.dialogue && (
+            {examining && !hasDialogue && (
               <HotspotLayer
                 hotspots={hotspots}
-                obtained={obtained}
+                isDone={(h) => isHotspotDone(state, h)}
                 onSelect={(h) => setState((s) => examineHotspot(s, h))}
+                onEmpty={onEmptyTap}
               />
             )}
           </StageFrame>
-          {state.closeup && (
-            <button
-              type="button"
-              onClick={() => setState((s) => exitCloseup(s))}
-              className="absolute right-2 top-2 z-20 rounded-md border border-[#c9a227] bg-[#0d1528]/90 px-2 py-1 text-[11px] font-bold text-[#f5e6b8] shadow"
-            >
-              ← 방으로 돌아가기
-            </button>
-          )}
         </div>
 
         {/* 토스트 */}
@@ -130,59 +179,76 @@ export function InvestigateScreen({
           </div>
         )}
 
-        {/* 하단 영역 */}
-        <div className="mt-2 flex min-h-0 flex-1 flex-col">
-          {state.dialogue && state.dialogue.length > 0 ? (
+        {/* 대사창 — 장면 바로 아래 상시 표시 (중간 공백 없음) */}
+        <div className="relative shrink-0">
+          {hasDialogue ? (
             <DialogueQueue
-              key={state.dialogue[0].id}
+              key={state.dialogue![0].id}
               lines={state.dialogue}
               onDone={() => setState((s) => clearDialogue(s))}
             />
-          ) : state.mode === "talk" && state.activeNpc ? (
-            <TalkPanel
-              npcId={state.activeNpc}
-              state={state}
-              onTopic={(id) => setState((s) => talkTopic(s, id))}
-              onBack={() => setState((s) => setMode(s, "idle"))}
-            />
-          ) : state.mode === "present" && state.activeNpc ? (
-            <PresentPanel
-              state={state}
-              onPick={(id) => setState((s) => presentToNpc(s, id))}
-              onBack={() => setState((s) => setMode(s, "idle"))}
-            />
-          ) : state.mode === "move" ? (
-            <MovePanel
-              current={state.locationId}
-              onMove={(id) => setState((s) => moveTo(s, id))}
-              onBack={() => setState((s) => setMode(s, "idle"))}
-            />
-          ) : state.mode === "talk" || state.mode === "present" ? (
-            <NpcPickPanel
-              npcIds={loc.npcs}
-              mode={state.mode}
-              onPick={(id) =>
-                setState((s) => (state.mode === "talk" ? startTalk(s, id) : startPresent(s, id)))
-              }
-              onBack={() => setState((s) => setMode(s, "idle"))}
-            />
           ) : (
-            <CommandBar
-              mode={state.mode}
-              onCommand={(m) => {
-                if (m === "talk" || m === "present") {
-                  if (loc.npcs.length === 1) {
-                    setState((s) => (m === "talk" ? startTalk(s, loc.npcs[0]) : startPresent(s, loc.npcs[0])));
-                  } else {
-                    setState((s) => setMode(s, m));
-                  }
-                } else {
-                  setState((s) => setMode(s, m));
-                }
-              }}
+            <GuidePanel
+              line={guideLine}
+              showHint={examining}
+              onHint={onHint}
             />
           )}
         </div>
+
+        {/* 커맨드 — 대사창 바로 아래 gap-3 밀착 */}
+        {showCommands && (
+          <CommandBar
+            mode={state.mode}
+            closeup={Boolean(state.closeup)}
+            onCommand={(m) => {
+              if (m === "talk" || m === "present") {
+                if (loc.npcs.length === 1) {
+                  setState((s) => (m === "talk" ? startTalk(s, loc.npcs[0]) : startPresent(s, loc.npcs[0])));
+                } else {
+                  setState((s) => setMode(s, m));
+                }
+              } else {
+                setState((s) => setMode(s, m));
+              }
+            }}
+            onEndExamine={() => setState((s) => setMode(s, "idle"))}
+            onExitCloseup={() => setState((s) => exitCloseup(s))}
+          />
+        )}
+
+        {showSubPanel && state.mode === "talk" && state.activeNpc && (
+          <TalkPanel
+            npcId={state.activeNpc}
+            state={state}
+            onTopic={(id) => setState((s) => talkTopic(s, id))}
+            onBack={() => setState((s) => setMode(s, "idle"))}
+          />
+        )}
+        {showSubPanel && state.mode === "present" && state.activeNpc && (
+          <PresentPanel
+            state={state}
+            onPick={(id) => setState((s) => presentToNpc(s, id))}
+            onBack={() => setState((s) => setMode(s, "idle"))}
+          />
+        )}
+        {showSubPanel && state.mode === "move" && (
+          <MovePanel
+            current={state.locationId}
+            onMove={(id) => setState((s) => moveTo(s, id))}
+            onBack={() => setState((s) => setMode(s, "idle"))}
+          />
+        )}
+        {showSubPanel && (state.mode === "talk" || state.mode === "present") && !state.activeNpc && (
+          <NpcPickPanel
+            npcIds={loc.npcs}
+            mode={state.mode}
+            onPick={(id) =>
+              setState((s) => (state.mode === "talk" ? startTalk(s, id) : startPresent(s, id)))
+            }
+            onBack={() => setState((s) => setMode(s, "idle"))}
+          />
+        )}
       </div>
 
       {state.showRecord && (
@@ -193,6 +259,36 @@ export function InvestigateScreen({
           onCompare={(id) => setState((s) => compareEvidence(s, id))}
         />
       )}
+    </div>
+  );
+}
+
+function GuidePanel({
+  line,
+  showHint,
+  onHint,
+}: {
+  line: DialogueLine;
+  showHint: boolean;
+  onHint: () => void;
+}) {
+  return (
+    <div className="relative">
+      {showHint && (
+        <button
+          type="button"
+          onClick={onHint}
+          className="absolute -top-3 right-3 z-10 rounded-md border-2 border-[#c9a227] bg-gradient-to-b from-[#2a3d66] to-[#1a2744] px-2.5 py-0.5 text-[11px] font-extrabold text-[#f5d76e] shadow-md active:scale-95"
+        >
+          💡 힌트
+        </button>
+      )}
+      <DialogueBox
+        key={line.id + line.text}
+        line={line}
+        onNext={() => {}}
+        className="pointer-events-none select-none"
+      />
     </div>
   );
 }
@@ -209,7 +305,7 @@ function DialogueQueue({
   const portrait = line.portrait;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex shrink-0 flex-col gap-2">
       {portrait && line.speaker !== "narrator" && (
         <div className="flex justify-center">
           <PortraitFrame portrait={portrait} speaker={line.speaker} size="sm" />
@@ -229,11 +325,41 @@ function DialogueQueue({
 
 function CommandBar({
   mode,
+  closeup,
   onCommand,
+  onEndExamine,
+  onExitCloseup,
 }: {
   mode: InvestigateState["mode"];
+  closeup: boolean;
   onCommand: (m: InvestigateState["mode"]) => void;
+  onEndExamine: () => void;
+  onExitCloseup: () => void;
 }) {
+  if (mode === "examine") {
+    return (
+      <div className="grid shrink-0 grid-cols-2 gap-3">
+        {closeup ? (
+          <button
+            type="button"
+            onClick={onExitCloseup}
+            className="col-span-2 rounded-xl border-2 border-[#c9a227] bg-[#1a2744]/95 py-3 text-sm font-extrabold text-[#f5e6b8] active:scale-95"
+          >
+            ← 방으로 돌아가기
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onEndExamine}
+            className="col-span-2 rounded-xl border-2 border-[#c9a227] bg-[#1a2744]/95 py-3 text-sm font-extrabold text-[#f5e6b8] active:scale-95"
+          >
+            조사 끝내기
+          </button>
+        )}
+      </div>
+    );
+  }
+
   const cmds: { id: InvestigateState["mode"]; label: string }[] = [
     { id: "examine", label: "조사하기" },
     { id: "talk", label: "대화하기" },
@@ -241,7 +367,7 @@ function CommandBar({
     { id: "move", label: "이동하기" },
   ];
   return (
-    <div className="mt-auto grid grid-cols-2 gap-2">
+    <div className="grid shrink-0 grid-cols-2 gap-3">
       {cmds.map((c) => (
         <button
           key={c.id}
@@ -273,7 +399,7 @@ function NpcPickPanel({
   onBack: () => void;
 }) {
   return (
-    <div className="mt-auto rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
+    <div className="shrink-0 rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
       <p className="mb-2 text-center text-sm font-bold text-[#f5d76e]">
         {mode === "talk" ? "누구와 대화할까요?" : "누구에게 제시할까요?"}
       </p>
@@ -314,9 +440,27 @@ function TalkPanel({
     return true;
   });
   return (
-    <div className="mt-auto rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
+    <div className="shrink-0 rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
       <div className="mb-2 flex items-center gap-2">
-        <PortraitFrame portrait={npc.defaultPortrait} speaker={npcId === "lion" ? "lion" : npcId === "tori" ? "tori" : npcId === "mongsil" ? "mongsil" : npcId === "pengpeng" ? "pengpeng" : npcId === "choco" ? "choco" : npcId === "nabi" ? "nabi" : "owl"} size="sm" />
+        <PortraitFrame
+          portrait={npc.defaultPortrait}
+          speaker={
+            npcId === "lion"
+              ? "lion"
+              : npcId === "tori"
+                ? "tori"
+                : npcId === "mongsil"
+                  ? "mongsil"
+                  : npcId === "pengpeng"
+                    ? "pengpeng"
+                    : npcId === "choco"
+                      ? "choco"
+                      : npcId === "nabi"
+                        ? "nabi"
+                        : "owl"
+          }
+          size="sm"
+        />
         <p className="font-bold text-[#f5e6b8]">{npc.name}</p>
       </div>
       <div className="flex flex-col gap-2">
@@ -350,7 +494,7 @@ function PresentPanel({
   const owned = EVIDENCE_ORDER.filter((id) => state.evidence[id]?.obtained);
   if (state.evidence.candlestick?.obtained) owned.push("candlestick");
   return (
-    <div className="mt-auto max-h-56 overflow-y-auto rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
+    <div className="max-h-56 shrink-0 overflow-y-auto rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
       <p className="mb-2 text-center text-sm font-bold text-[#f5d76e]">제시할 증거품</p>
       <div className="flex flex-col gap-1.5">
         {owned.map((id) => (
@@ -381,7 +525,7 @@ function MovePanel({
   onBack: () => void;
 }) {
   return (
-    <div className="mt-auto max-h-56 overflow-y-auto rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
+    <div className="max-h-56 shrink-0 overflow-y-auto rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
       <p className="mb-2 text-center text-sm font-bold text-[#f5d76e]">어디로 이동할까요?</p>
       <div className="flex flex-col gap-1.5">
         {LOCATION_ORDER.map((id) => (

@@ -457,3 +457,118 @@ export function getActiveHotspots(
   const list = closeup ? closeup.hotspots : loc.roomHotspots;
   return [...list].sort((a, b) => (b.z ?? 0) - (a.z ?? 0));
 }
+
+/** 빈 곳 터치 시 순환되는 관찰 대사 (방 / 클로즈업) */
+export const EMPTY_OBSERVATIONS: Record<string, string[]> = {
+  "kitchen:room": [
+    "평범한 조리대야. 별다른 단서는 없어 보이네.",
+    "여긴 깨끗한 바닥이야. 좀 더 수상한 곳을 눌러보자.",
+    "수증기가 피어오르지만… 수상한 건 없어.",
+    "냄비 뚜껑을 열어봤자 남는 건 김뿐이겠지.",
+  ],
+  "kitchen:kitchen": [
+    "확대해도 평범한 타일뿐이야.",
+    "그림자에 가려진 구석… 하지만 아무것도 없네.",
+    "깨진 유리 조각은 이미 쓸어 담은 자리 같아.",
+    "여긴 빈 공간이야. 다른 곳을 살펴보자.",
+  ],
+  "storeroom:room": [
+    "차가운 공기가 감돌 뿐, 특별한 건 없어.",
+    "얼음이 반짝이지만 단서는 아닌 것 같아.",
+    "선반 아래는 먼지뿐이야.",
+    "평범한 창고 구석이네. 더 수상한 곳을 찾아보자.",
+  ],
+  "storeroom:storeroom": [
+    "얼음 블록 사이… 아무것도 끼어 있지 않아.",
+    "차가운 바닥이야. 발자국도 없네.",
+    "여기선 더 이상 찾을 게 없어 보여.",
+    "평범한 얼음이야. 다른 곳을 눌러보자.",
+  ],
+  "dessert:room": [
+    "달콤한 냄새만 가득해. 단서는 아닌 듯.",
+    "작업대 모서리는 깨끗하게 닦여 있어.",
+    "장식용 슈가 파우더… 범행과는 무관해.",
+    "여긴 평범한 디저트 작업실 풍경이야.",
+  ],
+  "dessert:dessert": [
+    "냉동고 안쪽 선반은 텅 비어 있어.",
+    "서리가 끼었을 뿐, 수상한 건 없네.",
+    "작업 도구가 가지런히 놓여 있을 뿐이야.",
+    "여기엔 더 볼 게 없어. 다른 곳을 살펴보자.",
+  ],
+  "banquet:room": [
+    "화려한 장식뿐이네. 단서는 아닌 것 같아.",
+    "식탁보는 깔끔하게 펴져 있어.",
+    "연회장 구석… 먼지 말고는 없어.",
+    "평범한 연회 풍경이야. 수상한 곳을 찾아보자.",
+  ],
+  "banquet:banquet": [
+    "접시와 냅킨뿐이야. 특별한 흔적은 없어.",
+    "리본 장식이 예쁘지만 단서는 아니야.",
+    "테이블 다리는 멀쩡해.",
+    "여긴 빈자리야. 다른 곳을 눌러보자.",
+  ],
+  "guard:room": [
+    "경비 초소의 평범한 벽이야.",
+    "무기 거치대는 잠겨 있고, 단서는 없어.",
+    "바닥은 깨끗하게 닦여 있네.",
+    "여긴 수상한 게 없어. 책상 쪽을 살펴볼까?",
+  ],
+  "guard:guard": [
+    "서류 더미… 관련 없는 보고서뿐이야.",
+    "펜과 잉크병. 범행과는 무관해 보여.",
+    "책상 서랍은 비어 있어.",
+    "평범한 초소 책상이야. 다른 곳을 눌러보자.",
+  ],
+  "detention:room": [
+    "면회실 철창… 단서는 아니야.",
+    "차가운 돌바닥뿐이야.",
+    "여긴 이미 잘 아는 장소야.",
+    "구치소에는 더 볼 게 없어. 현장으로 가자.",
+  ],
+};
+
+/** 조사 모드 💡 힌트 (방 / 클로즈업) — 버튼을 눌렀을 때만 표시 */
+export const EXAMINE_HINTS: Record<string, string> = {
+  "kitchen:room": "저쪽 냄비나 깨진 병 근처가 수상해 보여…",
+  "kitchen:kitchen": "앞치마, 성에 낀 찜기, 깨진 병을 하나씩 눌러봐!",
+  "storeroom:room": "얼음 블록이랑 구석 선반 쪽이 신경 쓰여…",
+  "storeroom:storeroom": "물웅덩이, 얼음 틈, 선반 구석을 살펴보자.",
+  "dessert:room": "냉동고랑 작업대 쪽이 수상해…",
+  "dessert:dessert": "잼 병이랑 포장 견본을 확인해 봐!",
+  "banquet:room": "구석 테이블이랑 연회 상자 쪽을 봐둘까…",
+  "banquet:banquet": "리본 상자, 가위, 차림표를 빠짐없이!",
+  "guard:room": "책상이랑 벽시계 쪽이 중요해 보여.",
+  "guard:guard": "순찰 일지랑 시계를 비교해 보자!",
+  "detention:room": "단서는 현장에 있어. 주방으로 이동해 보자.",
+};
+
+export function observationKey(
+  locationId: LocationId,
+  closeup: string | null,
+): string {
+  return `${locationId}:${closeup ?? "room"}`;
+}
+
+export function getEmptyObservations(
+  locationId: LocationId,
+  closeup: string | null,
+): string[] {
+  return (
+    EMPTY_OBSERVATIONS[observationKey(locationId, closeup)] ?? [
+      "여긴 평범한 자리야. 다른 곳을 살펴보자.",
+      "특별한 건 없어 보이네.",
+      "단서는 아닌 것 같아.",
+    ]
+  );
+}
+
+export function getExamineHint(
+  locationId: LocationId,
+  closeup: string | null,
+): string {
+  return (
+    EXAMINE_HINTS[observationKey(locationId, closeup)] ??
+    "수상해 보이는 곳을 직접 터치해 봐…!"
+  );
+}
