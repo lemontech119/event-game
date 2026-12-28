@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { BACKGROUNDS } from "@/data/tteokguk/assets";
 import { REFUSE_ENDING } from "@/data/tteokguk/scenario";
+import { AmbientBackdrop, StageFrame } from "./StageFrame";
 
 export function EndingRefuse({
   onRetryChoice,
@@ -13,38 +13,31 @@ export function EndingRefuse({
 }) {
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
-      <div className="absolute inset-0">
-        <Image
-          src={BACKGROUNDS[REFUSE_ENDING.image]}
-          alt=""
-          fill
-          priority
-          sizes="(max-width: 448px) 100vw, 448px"
-          className="object-cover object-[center_48%]"
-        />
-        <div
-          className="absolute inset-0 bg-gradient-to-b from-[#1a1208]/45 via-transparent to-[#0d1528]/90"
-          aria-hidden
-        />
-      </div>
+      <AmbientBackdrop hintSrc={BACKGROUNDS[REFUSE_ENDING.image]} />
 
-      <div className="relative z-10 flex flex-1 flex-col px-5 pb-7 pt-8">
+      <div className="relative z-10 flex flex-1 flex-col px-4 pb-7 pt-7 sm:px-5">
         <div className="animate-pop text-center">
-          <span className="inline-block rounded-md border border-[#e8c56a] bg-[#0d1528]/85 px-3 py-1 text-[11px] font-extrabold tracking-[0.22em] text-[#f5d76e]">
+          <span className="inline-block rounded-md border border-[#e8c56a] bg-[#0d1528]/90 px-3 py-1 text-[11px] font-extrabold tracking-[0.22em] text-[#f5d76e]">
             {REFUSE_ENDING.badge}
           </span>
-          <h2 className="font-hand mt-3 text-4xl font-bold text-[#fff8e7] drop-shadow-[0_2px_0_rgba(0,0,0,0.5)] sm:text-5xl">
+          <h2 className="font-hand mt-2.5 text-3xl font-bold text-[#fff8e7] drop-shadow-[0_2px_0_rgba(0,0,0,0.5)] sm:text-4xl">
             {REFUSE_ENDING.title}
           </h2>
         </div>
 
-        <div className="flex-1" />
+        <div className="mt-4 w-full animate-fade">
+          <StageFrame
+            src={BACKGROUNDS[REFUSE_ENDING.image]}
+            alt="새해엔 쉬고 싶어 히든 엔딩"
+            priority
+          />
+        </div>
 
-        <p className="animate-fade rounded-xl border border-[#c9a227]/50 bg-[#0d1528]/82 px-4 py-3 text-sm leading-relaxed text-[#f0e6c8] shadow-lg backdrop-blur-sm">
+        <p className="mt-4 animate-fade rounded-xl border border-[#c9a227]/50 bg-[#0d1528]/90 px-4 py-3 text-sm leading-relaxed text-[#f0e6c8] shadow-lg">
           {REFUSE_ENDING.epilogue}
         </p>
 
-        <div className="mt-4 flex flex-col gap-2.5">
+        <div className="mt-auto flex flex-col gap-2.5 pt-4">
           <button
             type="button"
             onClick={onRetryChoice}
