@@ -9,6 +9,8 @@ export type SpeakerId =
   | "choco"
   | "nabi"
   | "owl"
+  | "judge"
+  | "fox"
   | "narrator";
 
 export type GamePhase =
@@ -20,7 +22,8 @@ export type GamePhase =
   | "accept-dialogue"
   | "transform"
   | "investigate"
-  | "chapter2-complete";
+  | "court"
+  | "ending-court";
 
 export type PortraitKey =
   | "princess-dress-normal"
@@ -40,6 +43,12 @@ export type PortraitKey =
   | "lion-thinking"
   | "lion-proud"
   | "lion-shocked"
+  | "turtle-judge"
+  | "turtle-gavel"
+  | "turtle-surprised"
+  | "fox-prosecutor"
+  | "fox-smug"
+  | "fox-shocked"
   | "owl-captain"
   | "owl-serious"
   | "owl-sweating"
@@ -67,7 +76,11 @@ export type BackgroundKey =
   | "storeroom"
   | "dessert"
   | "banquet"
-  | "guard";
+  | "guard"
+  | "courtroom"
+  | "ending-perfect"
+  | "ending-narrow"
+  | "ending-guilty";
 
 export type CloseupKey =
   | "kitchen"
@@ -231,4 +244,122 @@ export interface InvestigateState {
   presentEvidence: EvidenceId | null;
   showRecord: boolean;
   recordDetail: EvidenceId | null;
+}
+
+/** 법정 3단계 */
+export type CourtRound = 1 | 2 | 3 | 4 | 5;
+
+export type CourtView =
+  | "opening"
+  | "testimony"
+  | "dialogue"
+  | "choice"
+  | "present"
+  | "ending-guilty"
+  | "ending-innocent";
+
+export type CourtEndingKind = "perfect" | "narrow" | "guilty";
+
+export type CourtCutin = "hold-it" | "objection" | null;
+
+export interface CourtChoiceOption {
+  id: string;
+  label: string;
+  correct?: boolean;
+}
+
+export interface CourtChoiceDef {
+  id: string;
+  prompt: string;
+  options: CourtChoiceOption[];
+  correctLines: DialogueLine[];
+  wrongLines: DialogueLine[];
+}
+
+export interface CourtPressDef {
+  lines: DialogueLine[];
+  /** 추궁 후 해금되는 숨은 증언 id */
+  unlockId?: string;
+}
+
+export interface CourtPresentHit {
+  evidenceId: EvidenceId;
+  /** 조사 플래그 조건 (모두 충족해야 완전 성공) */
+  requireFlags?: (keyof InvestigateFlags)[];
+  /** 해당 증거가 획득되어 있어야 함 (기본 true) */
+  requireObtained?: boolean;
+  /** 조건 미충족 시 전용 대사 + 하트 감소 */
+  incompleteLines?: DialogueLine[];
+  successLines: DialogueLine[];
+  /** 성공 후 처리 */
+  onSuccess: CourtPresentSuccess;
+}
+
+export type CourtPresentSuccess =
+  | { kind: "next-round" }
+  | { kind: "choice"; choiceId: string }
+  | { kind: "advance-stage"; stage: number }
+  | { kind: "to-choice-culprit" }
+  | { kind: "to-choice-motive" }
+  | { kind: "innocent-ending" };
+
+export interface CourtStatement {
+  id: string;
+  text: string;
+  /** 처음부터 보이지 않고 추궁으로 해금 */
+  hidden?: boolean;
+  press?: CourtPressDef;
+  /** 이 문장에 제시 가능한 정답 히트 */
+  presentHits?: CourtPresentHit[];
+  /** 보강 제시: 틀려도 하트 감소 없음, 성공해도 스테이지 유지/진행만 */
+  reinforceHits?: CourtPresentHit[];
+}
+
+export interface CourtRoundDef {
+  round: CourtRound;
+  witnessName: string;
+  witnessPortrait: PortraitKey;
+  witnessSpeaker: SpeakerId;
+  title: string;
+  introLines: DialogueLine[];
+  statements: CourtStatement[];
+  hint: string;
+  /** 라운드 시작 시 스테이지 번호 (라운드 5 멀티 스테이지) */
+  initialStage?: number;
+}
+
+export interface CourtState {
+  view: CourtView;
+  round: CourtRound;
+  /**
+   * 라운드 내 진행도
+   * - R4: 1=기본, 2=대나무 제시 후
+   * - R5: 1=1차 증언, 2=2차 증언, 3=앞치마 논파 후(도시락·보강 가능)
+   */
+  stage: number;
+  hearts: number;
+  statementIndex: number;
+  unlocked: string[];
+  pressed: string[];
+  hintUsed: boolean;
+  /** 보강 제시(포장지) 완료 */
+  reinforced: boolean;
+  dialogue: DialogueLine[] | null;
+  /** 대화 종료 후 복귀/전이 */
+  afterDialogue:
+    | "testimony"
+    | "choice"
+    | "next-round"
+    | "round-intro"
+    | "ending"
+    | "guilty"
+    | null;
+  activeChoiceId: string | null;
+  cutin: CourtCutin;
+  shaking: boolean;
+  showRecord: boolean;
+  recordDetail: EvidenceId | null;
+  ending: CourtEndingKind | null;
+  /** 하트 0이 된 라운드 (재도전용) */
+  failedRound: CourtRound | null;
 }

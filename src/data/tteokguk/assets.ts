@@ -24,6 +24,12 @@ export const PORTRAITS: Record<PortraitKey, string> = {
   "lion-thinking": "/tteokguk/02-lion-thinking.png",
   "lion-proud": "/tteokguk/02-lion-proud.png",
   "lion-shocked": "/tteokguk/02-lion-shocked.png",
+  "turtle-judge": "/tteokguk/03-turtle-judge.png",
+  "turtle-gavel": "/tteokguk/03-turtle-gavel.png",
+  "turtle-surprised": "/tteokguk/03-turtle-surprised.png",
+  "fox-prosecutor": "/tteokguk/04-fox-prosecutor.png",
+  "fox-smug": "/tteokguk/04-fox-smug.png",
+  "fox-shocked": "/tteokguk/04-fox-shocked.png",
   "owl-captain": "/tteokguk/05-owl-captain.png",
   "owl-serious": "/tteokguk/05-owl-serious.png",
   "owl-sweating": "/tteokguk/05-owl-sweating.png",
@@ -53,6 +59,10 @@ export const BACKGROUNDS: Record<BackgroundKey, string> = {
   dessert: "/tteokguk/bg-04-dessert-studio.png",
   banquet: "/tteokguk/bg-05-banquet-hall.png",
   guard: "/tteokguk/bg-06-guard-post.png",
+  courtroom: "/tteokguk/bg-07-courtroom.png",
+  "ending-perfect": "/tteokguk/ending-01-perfect.png",
+  "ending-narrow": "/tteokguk/ending-02-narrow.png",
+  "ending-guilty": "/tteokguk/ending-03-guilty.png",
 };
 
 export const CLOSEUPS: Record<CloseupKey, string> = {
