@@ -22,7 +22,11 @@ export function PortraitFrame({
   const ring =
     speaker === "princess"
       ? "from-[#f5d76e] via-[#c9a227] to-[#8b6914]"
-      : "from-[#e8c56a] via-[#b8860b] to-[#6b4f1d]";
+      : speaker === "fox"
+        ? "from-[#e07050] via-[#a04028] to-[#5a2010]"
+        : speaker === "judge"
+          ? "from-[#6a9a6a] via-[#3d6b3d] to-[#1a3a1a]"
+          : "from-[#e8c56a] via-[#b8860b] to-[#6b4f1d]";
 
   return (
     <div

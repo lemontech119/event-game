@@ -10,10 +10,23 @@ import {
   PROLOGUE_LINES,
   REFUSE_LINES,
 } from "@/data/tteokguk/scenario";
-import type { ChoiceOption, GamePhase, InvestigateState } from "@/data/tteokguk/types";
+import type {
+  ChoiceOption,
+  CourtRound,
+  CourtState,
+  GamePhase,
+  InvestigateState,
+} from "@/data/tteokguk/types";
+import {
+  clearCourtProgress,
+  createCourtReadyInvestigate,
+  createCourtState,
+  createCourtStateAtRound,
+  retryRound,
+} from "@/lib/tteokguk/court";
 import { createInvestigateState } from "@/lib/tteokguk/investigate";
-import { Chapter2Complete } from "./Chapter2Complete";
 import { ChoiceScreen } from "./ChoiceScreen";
+import { CourtScreen } from "./CourtScreen";
 import { DialogueScene } from "./DialogueScene";
 import { EndingRefuse } from "./EndingRefuse";
 import { InvestigateScreen } from "./InvestigateScreen";
@@ -24,12 +37,42 @@ export default function TteokgukGame() {
   const [phase, setPhase] = useState<GamePhase>("title");
   const [postReady, setPostReady] = useState(false);
   const [invest, setInvest] = useState<InvestigateState | null>(null);
+  const [court, setCourt] = useState<CourtState | null>(null);
   const [departTalk, setDepartTalk] = useState(false);
 
-  /** 검수용: /tteokguk?ch2=1 (&examine=1) — hydration 이후 비동기로 2단계 진입 */
+  /** QA: /tteokguk?ch2=1 | ?ch3=1 | ?ch3=1&round=N */
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.get("ch2") !== "1") return;
+    const ch3 = q.get("ch3");
+    const ch2 = q.get("ch2");
+
+    if (ch3 === "1") {
+      const roundRaw = Number(q.get("round") || "0");
+      const round = (roundRaw >= 1 && roundRaw <= 5 ? roundRaw : 0) as CourtRound | 0;
+      const endingQ = q.get("ending");
+      const ready = createCourtReadyInvestigate();
+      let courtState =
+        round === 0 ? createCourtState(1) : createCourtStateAtRound(round as CourtRound);
+      if (endingQ === "perfect" || endingQ === "narrow" || endingQ === "guilty") {
+        courtState = {
+          ...courtState,
+          view: endingQ === "guilty" ? "ending-guilty" : "ending-innocent",
+          ending: endingQ,
+          hearts: endingQ === "perfect" ? 5 : endingQ === "narrow" ? 2 : 0,
+          dialogue: null,
+          afterDialogue: null,
+        };
+      }
+      const id = window.setTimeout(() => {
+        setInvest(ready);
+        setCourt(courtState);
+        setDepartTalk(false);
+        setPhase("court");
+      }, 0);
+      return () => window.clearTimeout(id);
+    }
+
+    if (ch2 !== "1") return;
     const base = createInvestigateState();
     const next: InvestigateState = {
       ...base,
@@ -50,7 +93,9 @@ export default function TteokgukGame() {
   const toTitle = useCallback(() => {
     setPostReady(false);
     setInvest(null);
+    setCourt(null);
     setDepartTalk(false);
+    clearCourtProgress();
     setPhase("title");
   }, []);
 
@@ -72,6 +117,16 @@ export default function TteokgukGame() {
 
   const onDepart = useCallback(() => {
     setDepartTalk(true);
+  }, []);
+
+  const enterCourt = useCallback(() => {
+    setDepartTalk(false);
+    setCourt(createCourtState(1));
+    setPhase("court");
+  }, []);
+
+  const onRetryRound = useCallback(() => {
+    setCourt((prev) => (prev ? retryRound(prev) : prev));
   }, []);
 
   return (
@@ -133,17 +188,22 @@ export default function TteokgukGame() {
           key="depart"
           lines={DEPART_LINES}
           showLocation={false}
-          onComplete={() => setPhase("chapter2-complete")}
+          onComplete={enterCourt}
         />
       )}
 
-      {phase === "chapter2-complete" && (
-        <Chapter2Complete
-          onContinue={() => {
-            setDepartTalk(false);
-            setPhase("investigate");
-          }}
+      {phase === "court" && court && invest && (
+        <CourtScreen
+          court={court}
+          setCourt={(s) =>
+            setCourt((prev) => {
+              if (!prev) return prev;
+              return typeof s === "function" ? s(prev) : s;
+            })
+          }
+          invest={invest}
           onTitle={toTitle}
+          onRetryRound={onRetryRound}
         />
       )}
     </main>
