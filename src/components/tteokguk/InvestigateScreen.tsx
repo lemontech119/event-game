@@ -74,6 +74,14 @@ export function InvestigateScreen({
   }, [state.toast, setState]);
 
   const guideLine = useMemo((): DialogueLine => {
+    if (examining && state.examineNote) {
+      return {
+        id: state.examineNote.id,
+        speaker: "princess",
+        speakerLabel: "공주님",
+        text: state.examineNote.text,
+      };
+    }
     if (examining) {
       return {
         id: "guide-examine",
@@ -100,7 +108,7 @@ export function InvestigateScreen({
       portrait: "princess-thinking",
       text: ambience[state.locationId] ?? "커맨드를 골라 조사를 이어가자.",
     };
-  }, [examining, state.closeup, state.locationId]);
+  }, [examining, state.closeup, state.examineNote, state.locationId]);
 
   const onEmptyTap = () => {
     const key = `${state.locationId}:${state.closeup ?? "room"}`;
@@ -192,6 +200,7 @@ export function InvestigateScreen({
               line={guideLine}
               showHint={examining}
               onHint={onHint}
+              statusNote={Boolean(state.examineNote)}
             />
           )}
         </div>
@@ -267,10 +276,13 @@ function GuidePanel({
   line,
   showHint,
   onHint,
+  statusNote,
 }: {
   line: DialogueLine;
   showHint: boolean;
   onHint: () => void;
+  /** 빈 곳 관찰·힌트 등 논블로킹 안내 — ▼ 숨김 */
+  statusNote?: boolean;
 }) {
   return (
     <div className="relative">
@@ -287,6 +299,7 @@ function GuidePanel({
         key={line.id + line.text}
         line={line}
         onNext={() => {}}
+        showAdvance={!statusNote}
         className="pointer-events-none select-none"
       />
     </div>
