@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BACKGROUNDS, CLOSEUPS } from "@/data/tteokguk/assets";
-import { EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
+import { BACKGROUNDS, CLOSEUPS, evidenceImage } from "@/data/tteokguk/assets";
+import { EVIDENCE_LIST, EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
 import {
   getActiveHotspots,
   getEmptyObservations,
@@ -180,9 +180,7 @@ export function InvestigateScreen({
 
         {/* 토스트 */}
         {state.toast && (
-          <div className="animate-pop pointer-events-none absolute left-1/2 top-24 z-30 w-[90%] max-w-sm -translate-x-1/2 rounded-xl border-2 border-[#f5d76e] bg-[#1a2744]/95 px-3 py-2 text-center text-sm font-bold text-[#fff8e7] shadow-xl">
-            {state.toast}
-          </div>
+          <EvidenceToast message={state.toast} />
         )}
 
         {/* 대사창 — 장면 바로 아래 상시 표시 (중간 공백 없음) */}
@@ -513,15 +511,45 @@ function PresentPanel({
             key={id}
             type="button"
             onClick={() => onPick(id)}
-            className="rounded-lg border border-[#c9a227]/50 bg-[#0d1528] px-2 py-2 text-left text-sm font-bold text-[#f5e6b8] active:scale-95"
+            className="flex items-center gap-2 rounded-lg border border-[#c9a227]/50 bg-[#0d1528] px-2 py-2 text-left text-sm font-bold text-[#f5e6b8] active:scale-95"
           >
-            {evidenceById(id).name}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={evidenceImage(id)}
+              alt=""
+              className="h-10 w-10 shrink-0 rounded-md border border-amber-400/40 object-cover"
+            />
+            <span className="min-w-0 flex-1">{evidenceById(id).name}</span>
           </button>
         ))}
         <button type="button" onClick={onBack} className="py-1 text-xs text-[#8a7a5c] underline">
           취소
         </button>
       </div>
+    </div>
+  );
+}
+
+function evidenceIdFromToast(message: string): EvidenceId | null {
+  for (const e of EVIDENCE_LIST) {
+    if (message.includes(`『${e.name}』`)) return e.id;
+  }
+  return null;
+}
+
+function EvidenceToast({ message }: { message: string }) {
+  const id = evidenceIdFromToast(message);
+  return (
+    <div className="animate-pop pointer-events-none absolute left-1/2 top-24 z-30 flex w-[90%] max-w-sm -translate-x-1/2 items-center gap-2.5 rounded-xl border-2 border-[#f5d76e] bg-[#1a2744]/95 px-3 py-2 text-sm font-bold text-[#fff8e7] shadow-xl">
+      {id ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={evidenceImage(id)}
+          alt=""
+          className="h-10 w-10 shrink-0 rounded-md border border-amber-400/50 object-cover"
+        />
+      ) : null}
+      <span className="min-w-0 flex-1 text-left leading-snug">{message}</span>
     </div>
   );
 }

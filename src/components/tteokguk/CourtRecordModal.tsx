@@ -1,5 +1,6 @@
 "use client";
 
+import { evidenceImage } from "@/data/tteokguk/assets";
 import { EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
 import type { EvidenceId, InvestigateState } from "@/data/tteokguk/types";
 import { cx } from "@/lib/engine";
@@ -66,20 +67,26 @@ export function CourtRecordModal({
                     type="button"
                     onClick={() => onSelect(id)}
                     className={cx(
-                      "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm",
+                      "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm",
                       state.recordDetail === id
                         ? "bg-[#3d5a9a]/50 text-[#fff8e7]"
                         : "text-[#f0e6c8] hover:bg-white/5",
                     )}
                   >
-                    <span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={evidenceImage(id)}
+                      alt=""
+                      className="h-11 w-11 shrink-0 rounded-lg border border-amber-400/40 object-cover"
+                    />
+                    <span className="min-w-0 flex-1">
                       {index + 1}. {e.name}
                       {e.bait ? (
                         <span className="ml-1 text-[10px] text-[#8a7a5c]">미끼</span>
                       ) : null}
                     </span>
                     {p?.updated && (
-                      <span className="rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">
+                      <span className="shrink-0 rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">
                         갱신됨
                       </span>
                     )}
@@ -93,18 +100,28 @@ export function CourtRecordModal({
 
       {detail && prog?.obtained && (
         <div className="mt-3 rounded-xl border border-[#c9a227] bg-[#1a2744] p-3">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-bold text-[#f5e6b8]">
-              {detailIndex >= 0 ? `${detailIndex + 1}. ` : ""}
-              {detail.name}
-            </h3>
-            {prog.updated && (
-              <span className="shrink-0 rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">
-                갱신됨
-              </span>
-            )}
+          <div className="flex items-start gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={evidenceImage(detail.id)}
+              alt=""
+              className="h-24 w-24 shrink-0 rounded-xl border-2 border-[#f5d76e]/70 object-cover shadow-[0_0_12px_rgba(245,215,110,0.25)]"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-bold text-[#f5e6b8]">
+                  {detailIndex >= 0 ? `${detailIndex + 1}. ` : ""}
+                  {detail.name}
+                </h3>
+                {prog.updated && (
+                  <span className="shrink-0 rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">
+                    갱신됨
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[#e8dcb8]">{desc}</p>
+            </div>
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-[#e8dcb8]">{desc}</p>
           {canCompare && (
             <button
               type="button"
