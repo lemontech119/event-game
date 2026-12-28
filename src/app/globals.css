@@ -124,6 +124,53 @@ button {
 /* fade 와 blink 를 같이 쓰면 blink 가 우선하므로 fade 를 먼저 보여준 뒤 깜빡이게 */
 .animate-fade.animate-blink { animation: fade 0.8s ease-out both, blink 1.2s ease-in-out 1.6s infinite; }
 
+/* 역전 떡국 — 변호사 변신 연출 */
+@keyframes tteokguk-flash {
+  0% { opacity: 0; transform: scale(0.6); background: radial-gradient(circle, #fff8e0 0%, #f5d76e 40%, transparent 70%); }
+  40% { opacity: 1; transform: scale(1.4); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+@keyframes tteokguk-screen-flash {
+  0% { opacity: 0; background: radial-gradient(circle at 50% 45%, #fff8e0 0%, #ffe9a0 35%, transparent 70%); }
+  30% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+@keyframes tteokguk-sparkle {
+  0% { opacity: 0; transform: scale(0.4) rotate(-8deg); }
+  35% { opacity: 1; transform: scale(1.15) rotate(4deg); }
+  100% { opacity: 0.85; transform: scale(1) rotate(0deg); }
+}
+@keyframes tteokguk-glow {
+  0%, 100% { box-shadow: 0 0 18px 6px rgba(245, 215, 110, 0.35); opacity: 0.55; }
+  50% { box-shadow: 0 0 28px 10px rgba(245, 215, 110, 0.55); opacity: 0.85; }
+}
+
+.tteokguk-flash {
+  animation: tteokguk-flash 0.55s ease-out both;
+}
+.tteokguk-screen-flash {
+  animation: tteokguk-screen-flash 0.55s ease-out both;
+}
+.tteokguk-sparkle-burst {
+  animation: tteokguk-sparkle 0.65s ease-out both;
+  background:
+    radial-gradient(circle at 20% 30%, #fff8e0 0 3px, transparent 4px),
+    radial-gradient(circle at 75% 25%, #f5d76e 0 4px, transparent 5px),
+    radial-gradient(circle at 50% 55%, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 30% 75%, #e8c56a 0 3px, transparent 4px),
+    radial-gradient(circle at 80% 70%, #fff8e0 0 4px, transparent 5px),
+    radial-gradient(circle at 55% 20%, #f5d76e 0 2px, transparent 3px);
+}
+.tteokguk-glow {
+  animation: tteokguk-glow 1.2s ease-in-out infinite;
+}
+@keyframes tteokguk-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.04); opacity: 0.85; }
+}
+.animate-tteokguk-pulse { animation: tteokguk-pulse 1.6s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-snow, .animate-float, .animate-blink { animation: none; }
+  .tteokguk-flash, .tteokguk-screen-flash, .tteokguk-sparkle-burst, .tteokguk-glow, .animate-tteokguk-pulse { animation: none; }
 }
