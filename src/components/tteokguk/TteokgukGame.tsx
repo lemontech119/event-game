@@ -3,27 +3,33 @@
 import Image from "next/image";
 import { useCallback, useState } from "react";
 import { ALL_IMAGE_SRCS } from "@/data/tteokguk/assets";
+import { DEPART_LINES } from "@/data/tteokguk/npcs";
 import {
   ACCEPT_LINES,
   POST_TRANSFORM_LINES,
   PROLOGUE_LINES,
   REFUSE_LINES,
 } from "@/data/tteokguk/scenario";
-import type { ChoiceOption, GamePhase } from "@/data/tteokguk/types";
-import { ChapterComplete } from "./ChapterComplete";
+import type { ChoiceOption, GamePhase, InvestigateState } from "@/data/tteokguk/types";
+import { createInvestigateState } from "@/lib/tteokguk/investigate";
+import { Chapter2Complete } from "./Chapter2Complete";
 import { ChoiceScreen } from "./ChoiceScreen";
 import { DialogueScene } from "./DialogueScene";
 import { EndingRefuse } from "./EndingRefuse";
+import { InvestigateScreen } from "./InvestigateScreen";
 import { TitleScreen } from "./TitleScreen";
 import { TransformSequence } from "./TransformSequence";
 
 export default function TteokgukGame() {
   const [phase, setPhase] = useState<GamePhase>("title");
-  /** 변신 직후 대사는 transform 완료 뒤에 이어서 재생 */
   const [postReady, setPostReady] = useState(false);
+  const [invest, setInvest] = useState<InvestigateState | null>(null);
+  const [departTalk, setDepartTalk] = useState(false);
 
   const toTitle = useCallback(() => {
     setPostReady(false);
+    setInvest(null);
+    setDepartTalk(false);
     setPhase("title");
   }, []);
 
@@ -37,8 +43,14 @@ export default function TteokgukGame() {
     setPhase(id === "accept" ? "accept-dialogue" : "refuse-dialogue");
   }, []);
 
-  const onTransformDone = useCallback(() => {
-    setPostReady(true);
+  const startInvestigation = useCallback(() => {
+    setInvest(createInvestigateState());
+    setDepartTalk(false);
+    setPhase("investigate");
+  }, []);
+
+  const onDepart = useCallback(() => {
+    setDepartTalk(true);
   }, []);
 
   return (
@@ -70,7 +82,7 @@ export default function TteokgukGame() {
       )}
 
       {phase === "transform" && !postReady && (
-        <TransformSequence onDone={onTransformDone} />
+        <TransformSequence onDone={() => setPostReady(true)} />
       )}
 
       {phase === "transform" && postReady && (
@@ -78,12 +90,40 @@ export default function TteokgukGame() {
           key="post-transform"
           lines={POST_TRANSFORM_LINES}
           showLocation={false}
-          onComplete={() => setPhase("chapter1-complete")}
+          onComplete={startInvestigation}
         />
       )}
 
-      {phase === "chapter1-complete" && (
-        <ChapterComplete onRetryChoice={toChoice} onTitle={toTitle} />
+      {phase === "investigate" && invest && !departTalk && (
+        <InvestigateScreen
+          state={invest}
+          setState={(s) =>
+            setInvest((prev) => {
+              if (!prev) return prev;
+              return typeof s === "function" ? s(prev) : s;
+            })
+          }
+          onDepart={onDepart}
+        />
+      )}
+
+      {phase === "investigate" && invest && departTalk && (
+        <DialogueScene
+          key="depart"
+          lines={DEPART_LINES}
+          showLocation={false}
+          onComplete={() => setPhase("chapter2-complete")}
+        />
+      )}
+
+      {phase === "chapter2-complete" && (
+        <Chapter2Complete
+          onContinue={() => {
+            setDepartTalk(false);
+            setPhase("investigate");
+          }}
+          onTitle={toTitle}
+        />
       )}
     </main>
   );

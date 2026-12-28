@@ -164,8 +164,13 @@ button {
 .tteokguk-glow {
   animation: tteokguk-glow 1.2s ease-in-out infinite;
 }
+@keyframes tteokguk-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.04); opacity: 0.85; }
+}
+.animate-tteokguk-pulse { animation: tteokguk-pulse 1.6s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-snow, .animate-float, .animate-blink { animation: none; }
-  .tteokguk-flash, .tteokguk-screen-flash, .tteokguk-sparkle-burst, .tteokguk-glow { animation: none; }
+  .tteokguk-flash, .tteokguk-screen-flash, .tteokguk-sparkle-burst, .tteokguk-glow, .animate-tteokguk-pulse { animation: none; }
 }
