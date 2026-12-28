@@ -29,7 +29,6 @@ import {
   moveTo,
   NPCS,
   observeEmpty,
-  obtainedCount,
   openRecord,
   presentToNpc,
   selectRecordDetail,
@@ -62,7 +61,6 @@ export function InvestigateScreen({
   const observeCursor = useRef<Record<string, number>>({});
 
   const ready = canDepart(state);
-  const n = obtainedCount(state);
   const hasDialogue = Boolean(state.dialogue && state.dialogue.length > 0);
   const examining = state.mode === "examine";
 
@@ -141,7 +139,7 @@ export function InvestigateScreen({
             onClick={() => setState((s) => openRecord(s, true))}
             className="shrink-0 rounded-lg border border-[#c9a227] bg-[#1a2744] px-2 py-1.5 text-[11px] font-bold text-[#f5d76e]"
           >
-            법정 기록 ({n}/16)
+            법정 기록
           </button>
           <button
             type="button"

@@ -329,7 +329,7 @@ function PresentModal({
       </div>
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-[#c9a227]/40 bg-[#121c33]/90 p-2">
         <ul className="space-y-1.5">
-          {owned.map((id) => {
+          {owned.map((id, index) => {
             const e = evidenceById(id);
             return (
               <li key={id}>
@@ -339,7 +339,7 @@ function PresentModal({
                   className="flex w-full items-center justify-between rounded-lg border border-[#c9a227]/40 bg-[#0d1528] px-3 py-2.5 text-left text-sm font-bold text-[#f5e6b8] active:scale-95"
                 >
                   <span>
-                    {e.number}. {e.name}
+                    {index + 1}. {e.name}
                   </span>
                   {invest.evidence[id]?.updated && (
                     <span className="rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">
