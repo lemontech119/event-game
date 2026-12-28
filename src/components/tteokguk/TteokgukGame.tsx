@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ALL_IMAGE_SRCS } from "@/data/tteokguk/assets";
 import { DEPART_LINES } from "@/data/tteokguk/npcs";
 import {
@@ -25,6 +25,27 @@ export default function TteokgukGame() {
   const [postReady, setPostReady] = useState(false);
   const [invest, setInvest] = useState<InvestigateState | null>(null);
   const [departTalk, setDepartTalk] = useState(false);
+
+  /** 검수용: /tteokguk?ch2=1 (&examine=1) — hydration 이후 비동기로 2단계 진입 */
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("ch2") !== "1") return;
+    const base = createInvestigateState();
+    const next: InvestigateState = {
+      ...base,
+      dialogue: null,
+      toast: null,
+      activeNpc: null,
+      mode: q.get("examine") === "1" ? "examine" : "idle",
+      flags: { ...base.flags, kitchenIntroDone: true },
+    };
+    const id = window.setTimeout(() => {
+      setInvest(next);
+      setDepartTalk(false);
+      setPhase("investigate");
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const toTitle = useCallback(() => {
     setPostReady(false);
