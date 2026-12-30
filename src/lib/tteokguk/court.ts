@@ -8,7 +8,12 @@ import {
   PERFECT_ENDING_LINES,
   roundDef,
 } from "@/data/tteokguk/court";
-import { EVIDENCE_ORDER } from "@/data/tteokguk/evidence";
+import {
+  CORE_EVIDENCE_DAY1,
+  CORE_EVIDENCE_DAY2,
+  EVIDENCE_ORDER,
+} from "@/data/tteokguk/evidence";
+import { DAY2_COURT_OPENING, DESSERT_DRAFT_SUCCESS } from "@/data/tteokguk/day2";
 import type {
   CourtEndingKind,
   CourtPresentHit,
@@ -21,21 +26,70 @@ import type {
 } from "@/data/tteokguk/types";
 import { createInvestigateState } from "./investigate";
 
+/** @deprecated v1 — 이어하기는 progress.ts v2 사용 */
 export const COURT_STORAGE_KEY = "tteokguk-court-v1";
 export const MAX_HEARTS = 5;
 export const RETRY_HEARTS = 2;
 
+/** 진행 순서: 1→2→3→(휴정)→6→4→5 */
+export const COURT_ROUND_ORDER: CourtRound[] = [1, 2, 3, 6, 4, 5];
+
 const BAIT_IDS: EvidenceId[] = ["scissors", "ladle", "candlestick", "pink-soup"];
 
-export function createCourtReadyInvestigate(): InvestigateState {
+export function nextCourtRound(round: CourtRound): CourtRound | null {
+  const idx = COURT_ROUND_ORDER.indexOf(round);
+  if (idx < 0 || idx >= COURT_ROUND_ORDER.length - 1) return null;
+  return COURT_ROUND_ORDER[idx + 1]!;
+}
+
+export function createCourtReadyInvestigate(day: 1 | 2 = 2): InvestigateState {
   const base = createInvestigateState();
   const evidence = { ...base.evidence };
+
+  if (day === 1) {
+    for (const id of CORE_EVIDENCE_DAY1) {
+      evidence[id] = { obtained: true, updated: true };
+    }
+    evidence.badge = { obtained: true, updated: false };
+    evidence.ladle = { obtained: true, updated: false };
+    evidence.scissors = { obtained: true, updated: false };
+    evidence.candlestick = { obtained: true, updated: false };
+    // 2차 증거는 미획득
+    for (const id of CORE_EVIDENCE_DAY2) {
+      evidence[id] = { obtained: false, updated: false };
+    }
+    return {
+      ...base,
+      day: 1,
+      evidence,
+      flags: {
+        kitchenIntroDone: true,
+        seenJamStickers: true,
+        bottleSnowflakeMatched: true,
+        wrapperTriangleMatched: false,
+        owlClockTestimony: true,
+        ribbonBoxChecked: true,
+        chocoRibbonTopic: true,
+      },
+      dialogue: null,
+      toast: null,
+      mode: "idle",
+      activeNpc: null,
+      closeup: null,
+    };
+  }
+
+  // day 2: 전체 증거 + 비교 완료
   for (const id of EVIDENCE_ORDER) {
     evidence[id] = { obtained: true, updated: true };
   }
   evidence.candlestick = { obtained: true, updated: false };
+  evidence["pink-cover"] = { obtained: true, updated: true };
+  evidence["dessert-draft"] = { obtained: true, updated: false };
   return {
     ...base,
+    day: 2,
+    locationId: "backyard",
     evidence,
     flags: {
       kitchenIntroDone: true,
@@ -67,7 +121,6 @@ export function createCourtState(round: CourtRound = 1): CourtState {
     hintUsed: false,
     reinforced: false,
     dialogue: round === 1 ? COURT_OPENING : def.introLines,
-    /** 오프닝 끝나면 라운드 1 인트로로 이어짐 */
     afterDialogue: round === 1 ? "round-intro" : "testimony",
     activeChoiceId: null,
     cutin: null,
@@ -76,19 +129,63 @@ export function createCourtState(round: CourtRound = 1): CourtState {
     recordDetail: null,
     ending: null,
     failedRound: null,
+    motiveDraftPresented: false,
+  };
+}
+
+/** 2일차 재판 시작 (쪼꼬) — 이전 하트 유지 */
+export function createDay2Court(previousHearts: number): CourtState {
+  const def = roundDef(6);
+  return {
+    view: "opening",
+    round: 6,
+    stage: def.initialStage ?? 1,
+    hearts: previousHearts,
+    statementIndex: 0,
+    unlocked: [],
+    pressed: [],
+    hintUsed: false,
+    reinforced: false,
+    dialogue: DAY2_COURT_OPENING,
+    afterDialogue: "round-intro",
+    activeChoiceId: null,
+    cutin: null,
+    shaking: false,
+    showRecord: false,
+    recordDetail: null,
+    ending: null,
+    failedRound: null,
+    motiveDraftPresented: false,
   };
 }
 
 /** 특정 라운드 심문 직행 (QA) */
 export function createCourtStateAtRound(round: CourtRound, hearts = MAX_HEARTS): CourtState {
   const def = roundDef(round);
+  const isDay2Start = round === 6;
   return {
     ...createCourtState(round),
     view: "dialogue",
     hearts,
-    dialogue: def.introLines,
+    dialogue: isDay2Start ? [...DAY2_COURT_OPENING, ...def.introLines] : def.introLines,
     afterDialogue: "testimony",
     stage: def.initialStage ?? 1,
+    motiveDraftPresented: false,
+  };
+}
+
+/** QA: 휴정 장면 — R3 직후 휴정 대사 */
+export function createRecessCourtState(hearts = MAX_HEARTS): CourtState {
+  const choice = COURT_CHOICES["r3-stove"];
+  return {
+    ...createCourtState(3),
+    view: "dialogue",
+    hearts,
+    round: 3,
+    stage: 1,
+    dialogue: choice.correctLines,
+    afterDialogue: "recess",
+    motiveDraftPresented: false,
   };
 }
 
@@ -164,7 +261,6 @@ function flagsOk(
       if (!invest.flags[f]) return "incomplete";
     }
   }
-  // 벽시계: 획득 = 비교 완료. 미획득이면 missing
   if (hit.evidenceId === "slow-clock" && !invest.evidence["slow-clock"]?.obtained) {
     return "incomplete";
   }
@@ -180,14 +276,10 @@ function flagsOk(
   return "ok";
 }
 
-function applySuccess(
-  state: CourtState,
-  hit: CourtPresentHit,
-): CourtState {
+function applySuccess(state: CourtState, hit: CourtPresentHit): CourtState {
   const { onSuccess } = hit;
   const base = {
     ...state,
-    /** 제시 성공 시 컷인 유지 (이의 있음!) */
     cutin: state.cutin ?? ("objection" as const),
     shaking: true,
     dialogue: hit.successLines,
@@ -229,7 +321,6 @@ function applySuccess(
       activeChoiceId: "motive",
     };
   }
-  // innocent-ending
   return { ...base, afterDialogue: "ending" };
 }
 
@@ -287,11 +378,25 @@ export function presentEvidence(
   const stmt = currentStatement(state);
   if (!stmt) return closePresent(state);
 
-  // 라운드 4: 열쇠 장부는 대나무 제시(stage>=2) 후에만 완전 성공
   const hits = [...(stmt.presentHits ?? [])];
   const reinforce = [...(stmt.reinforceHits ?? [])];
 
-  // 라운드 5: 앞치마 성공 시 stage 3으로
+  // R5: dessert-draft — motiveDraftPresented만 설정, 스테이지 유지
+  if (evidenceId === "dessert-draft" && state.round === 5 && state.stage >= 2) {
+    const draftHit = hits.find((h) => h.evidenceId === "dessert-draft");
+    if (draftHit && flagsOk(invest, draftHit) === "ok") {
+      return {
+        ...closePresent(state),
+        cutin: "objection",
+        shaking: true,
+        motiveDraftPresented: true,
+        dialogue: DESSERT_DRAFT_SUCCESS,
+        afterDialogue: "testimony",
+        view: "dialogue",
+      };
+    }
+  }
+
   const apronHit = hits.find((h) => h.evidenceId === "apron");
   if (apronHit && evidenceId === "apron" && state.round === 5 && state.stage === 2) {
     const check = flagsOk(invest, apronHit);
@@ -306,7 +411,7 @@ export function presentEvidence(
     }
   }
 
-  // 라운드 5: 도시락은 stage>=3 (앞치마 논파 후)
+  // 라운드 5: 도시락 — stage>=3 그리고 motiveDraftPresented
   if (evidenceId === "lunchbox" && state.round === 5) {
     if (state.stage < 3) {
       return loseHeart(closePresent({ ...state, cutin: "objection" }), [
@@ -321,9 +426,27 @@ export function presentEvidence(
         ...GENERIC_MISS_LINES,
       ]);
     }
+    if (!state.motiveDraftPresented) {
+      return {
+        ...closePresent(state),
+        cutin: "objection",
+        shaking: true,
+        dialogue: [
+          {
+            id: "lunch-need-draft",
+            speaker: "judge",
+            speakerLabel: "거북이 판사",
+            portrait: "turtle-judge",
+            text: "첫 접시에 관한 증언부터 정리하시오.",
+            background: "courtroom",
+          },
+        ],
+        afterDialogue: "testimony",
+        view: "dialogue",
+      };
+    }
   }
 
-  // 라운드 4: key-ledger는 stage>=2
   if (evidenceId === "key-ledger" && state.round === 4 && state.stage < 2) {
     return loseHeart(closePresent({ ...state, cutin: "objection" }), [
       {
@@ -343,9 +466,20 @@ export function presentEvidence(
   const isReinforce = Boolean(reinforce.find((h) => h.evidenceId === evidenceId));
 
   if (hit) {
+    // dessert-draft는 위에서 처리. 여기로 오면 잘못된 문장
+    if (hit.evidenceId === "dessert-draft" && state.round === 5) {
+      return {
+        ...closePresent(state),
+        cutin: "objection",
+        shaking: true,
+        dialogue: GENERIC_MISS_LINES,
+        afterDialogue: "testimony",
+        view: "dialogue",
+      };
+    }
+
     const check = flagsOk(invest, hit);
     if (check === "ok") {
-      // 보강 제시 성공 — 스테이지 유지, 하트 변동 없음
       if (isReinforce) {
         return {
           ...closePresent(state),
@@ -358,11 +492,9 @@ export function presentEvidence(
         };
       }
       let nextHit = hit;
-      // 라운드 5 앞치마 → stage 3
       if (hit.evidenceId === "apron" && state.round === 5) {
         nextHit = { ...hit, onSuccess: { kind: "advance-stage", stage: 3 } };
       }
-      // 라운드 4 대나무 → stage 2
       if (hit.evidenceId === "bamboo" && state.round === 4) {
         nextHit = { ...hit, onSuccess: { kind: "advance-stage", stage: 2 } };
       }
@@ -371,7 +503,6 @@ export function presentEvidence(
     if (check === "incomplete" || check === "missing") {
       const lines = hit.incompleteLines ?? GENERIC_MISS_LINES;
       if (isReinforce) {
-        // 보강 제시는 하트 감소 없음
         return {
           ...closePresent(state),
           cutin: "objection",
@@ -385,7 +516,6 @@ export function presentEvidence(
     }
   }
 
-  // 배지: 개그, 하트 유지
   if (evidenceId === "badge") {
     return {
       ...closePresent(state),
@@ -397,13 +527,11 @@ export function presentEvidence(
     };
   }
 
-  // 미끼
   if (BAIT_IDS.includes(evidenceId)) {
     const lines = BAIT_PRESENT_LINES[evidenceId] ?? GENERIC_MISS_LINES;
     return loseHeart(closePresent({ ...state, cutin: "objection" }), lines);
   }
 
-  // 보강 슬롯에서 엉뚱한 증거: 앞치마 논파 후 s3/s4면 하트 감소 없음 옵션
   if (
     state.round === 5 &&
     state.stage >= 3 &&
@@ -450,6 +578,14 @@ export function finishDialogue(state: CourtState): CourtState {
       afterDialogue: null,
     };
   }
+  if (after === "recess") {
+    // 부모 onRecess가 처리. 상태만 정리.
+    return {
+      ...cleared,
+      view: "testimony",
+      afterDialogue: "recess",
+    };
+  }
   if (after === "round-intro") {
     const def = roundDef(state.round);
     return {
@@ -463,8 +599,8 @@ export function finishDialogue(state: CourtState): CourtState {
     return { ...cleared, view: "choice" };
   }
   if (after === "next-round") {
-    const nextRound = (state.round + 1) as CourtRound;
-    if (nextRound > 5) {
+    const nxt = nextCourtRound(state.round);
+    if (!nxt) {
       const kind: CourtEndingKind = state.hearts >= 4 ? "perfect" : "narrow";
       return {
         ...cleared,
@@ -473,29 +609,26 @@ export function finishDialogue(state: CourtState): CourtState {
         dialogue: kind === "perfect" ? PERFECT_ENDING_LINES : NARROW_ENDING_LINES,
       };
     }
-    const def = roundDef(nextRound);
+    const def = roundDef(nxt);
     return {
       ...cleared,
-      round: nextRound,
+      round: nxt,
       stage: def.initialStage ?? 1,
       statementIndex: 0,
       unlocked: [],
       pressed: [],
       hintUsed: false,
       reinforced: false,
+      motiveDraftPresented: false,
       view: "dialogue",
       dialogue: def.introLines,
       afterDialogue: "testimony",
     };
   }
-  // testimony
   return clampIndex({ ...cleared, view: "testimony" });
 }
 
-export function answerChoice(
-  state: CourtState,
-  optionId: string,
-): CourtState {
+export function answerChoice(state: CourtState, optionId: string): CourtState {
   const choice = state.activeChoiceId ? COURT_CHOICES[state.activeChoiceId] : null;
   if (!choice) return { ...state, view: "testimony" };
   const opt = choice.options.find((o) => o.id === optionId);
@@ -506,7 +639,6 @@ export function answerChoice(
       { ...state, view: "dialogue", activeChoiceId: state.activeChoiceId },
       choice.wrongLines,
     );
-    // 유죄가 아니면 대사 후 같은 선택지로 복귀
     if (next.afterDialogue === "testimony") {
       return { ...next, afterDialogue: "choice" };
     }
@@ -518,7 +650,7 @@ export function answerChoice(
       ...state,
       view: "dialogue",
       dialogue: choice.correctLines,
-      afterDialogue: "next-round",
+      afterDialogue: "recess",
       activeChoiceId: null,
       shaking: true,
     };
@@ -551,6 +683,15 @@ export function answerChoice(
 export function applyLionHint(state: CourtState): CourtState {
   if (state.hintUsed) return state;
   const def = roundDef(state.round);
+  let hint = def.hint;
+  if (
+    state.round === 5 &&
+    state.stage >= 3 &&
+    !state.motiveDraftPresented
+  ) {
+    hint =
+      "새해 첫 접시에 관심이 없었다는 말… 뒷마당에서 찾은 차림표 시안을 떠올려 봐!";
+  }
   return {
     ...state,
     hintUsed: true,
@@ -561,7 +702,7 @@ export function applyLionHint(state: CourtState): CourtState {
         speaker: "lion",
         speakerLabel: "라이언",
         portrait: "lion-thinking",
-        text: def.hint,
+        text: hint,
         background: "courtroom",
       },
     ],
@@ -580,6 +721,7 @@ export function retryRound(state: CourtState): CourtState {
     afterDialogue: "testimony",
     failedRound: null,
     ending: null,
+    motiveDraftPresented: false,
   };
 }
 
@@ -591,6 +733,7 @@ export function selectCourtRecord(state: CourtState, id: EvidenceId | null): Cou
   return { ...state, recordDetail: id };
 }
 
+/** @deprecated v1 저장 — progress.ts 사용 */
 export interface CourtSaveBlob {
   court: CourtState;
   invest: InvestigateState;
@@ -599,7 +742,6 @@ export interface CourtSaveBlob {
 
 export function saveCourtProgress(court: CourtState, invest: InvestigateState): void {
   if (typeof window === "undefined") return;
-  // 라운드 시작 시점 위주로 저장 — 심문 중에도 주기적으로 가능
   const blob: CourtSaveBlob = {
     court: {
       ...court,
@@ -616,7 +758,7 @@ export function saveCourtProgress(court: CourtState, invest: InvestigateState): 
   try {
     window.localStorage.setItem(COURT_STORAGE_KEY, JSON.stringify(blob));
   } catch {
-    /* ignore quota */
+    /* ignore */
   }
 }
 
@@ -636,7 +778,6 @@ export function clearCourtProgress(): void {
   window.localStorage.removeItem(COURT_STORAGE_KEY);
 }
 
-/** 라운드 진입 시 자동 저장 */
 export function persistRoundStart(court: CourtState, invest: InvestigateState): void {
   saveCourtProgress(
     {

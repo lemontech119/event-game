@@ -22,15 +22,16 @@ import {
   compareEvidence,
   examineHotspot,
   exitCloseup,
+  investigationLabel,
   isHotspotDone,
-  LOCATIONS,
-  LOCATION_ORDER,
   locationName,
+  locationOrderFor,
   moveTo,
-  NPCS,
   observeEmpty,
   openRecord,
   presentToNpc,
+  resolveLocation,
+  resolveNpc,
   selectRecordDetail,
   setMode,
   showExamineHint,
@@ -49,16 +50,20 @@ export function InvestigateScreen({
   state,
   setState,
   onDepart,
+  hearts,
 }: {
   state: InvestigateState;
   setState: (s: InvestigateState | ((prev: InvestigateState) => InvestigateState)) => void;
   onDepart: () => void;
+  /** 2차 조사에서 표시할 이어진 하트 (선택) */
+  hearts?: number;
 }) {
-  const loc = LOCATIONS[state.locationId];
+  const loc = resolveLocation(state);
   const closeupDef = state.closeup ? loc.closeups[state.closeup] : undefined;
   const stageSrc = closeupDef ? CLOSEUPS[closeupDef.image] : BACKGROUNDS[loc.background];
   const hotspots = useMemo(() => getActiveHotspots(loc, closeupDef), [loc, closeupDef]);
   const observeCursor = useRef<Record<string, number>>({});
+  const moveOrder = locationOrderFor(state);
 
   const ready = canDepart(state);
   const hasDialogue = Boolean(state.dialogue && state.dialogue.length > 0);
@@ -98,6 +103,7 @@ export function InvestigateScreen({
       dessert: "달콤한 향이 가득한 디저트 작업실이야.",
       banquet: "신년 연회장. 화려하지만 어딘가 수상해.",
       guard: "경비 초소. 일지와 시계가 진실을 말해 줄지도.",
+      backyard: "왕궁 뒷마당. 납품 수레와 바퀴 자국이 눈 위에 남아 있어.",
     };
     return {
       id: "guide-idle",
@@ -140,8 +146,22 @@ export function InvestigateScreen({
         {/* 상단 바 */}
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="min-w-0 flex-1 rounded-lg border border-[#c9a227]/70 bg-[#0d1528]/90 px-2 py-1.5">
-            <p className="truncate text-xs font-extrabold text-[#f5e6b8]">{locationName(state.locationId)}</p>
+            <p className="truncate text-[10px] font-bold tracking-wide text-[#c9a227]/90">
+              {investigationLabel(state)}
+            </p>
+            <p className="truncate text-xs font-extrabold text-[#f5e6b8]">
+              {locationName(state.locationId)}
+            </p>
           </div>
+          {typeof hearts === "number" && (
+            <div
+              className="shrink-0 rounded-lg border border-[#c9a227]/50 bg-[#1a2744]/90 px-2 py-1.5 text-sm tracking-tight"
+              aria-label={`신뢰도 ${hearts}/5`}
+            >
+              {"❤️".repeat(hearts)}
+              {"🖤".repeat(Math.max(0, 5 - hearts))}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setState((s) => openRecord(s, true))}
@@ -240,6 +260,8 @@ export function InvestigateScreen({
         {showSubPanel && state.mode === "move" && (
           <MovePanel
             current={state.locationId}
+            order={moveOrder}
+            day={state.day}
             onMove={(id) => setState((s) => moveTo(s, id))}
             onBack={() => setState((s) => setMode(s, "idle"))}
           />
@@ -247,6 +269,7 @@ export function InvestigateScreen({
         {showSubPanel && (state.mode === "talk" || state.mode === "present") && !state.activeNpc && (
           <NpcPickPanel
             npcIds={loc.npcs}
+            state={state}
             mode={state.mode}
             onPick={(id) =>
               setState((s) => (state.mode === "talk" ? startTalk(s, id) : startPresent(s, id)))
@@ -398,11 +421,13 @@ function CommandBar({
 
 function NpcPickPanel({
   npcIds,
+  state,
   mode,
   onPick,
   onBack,
 }: {
   npcIds: NpcId[];
+  state: InvestigateState;
   mode: "talk" | "present";
   onPick: (id: NpcId) => void;
   onBack: () => void;
@@ -420,7 +445,7 @@ function NpcPickPanel({
             onClick={() => onPick(id)}
             className="rounded-lg border border-[#c9a227]/60 bg-[#0d1528] py-2.5 font-bold text-[#f5e6b8] active:scale-95"
           >
-            {NPCS[id].name}
+            {resolveNpc(state, id).name}
           </button>
         ))}
         <button type="button" onClick={onBack} className="py-1 text-xs text-[#8a7a5c] underline">
@@ -442,7 +467,7 @@ function TalkPanel({
   onTopic: (id: string) => void;
   onBack: () => void;
 }) {
-  const npc = NPCS[npcId];
+  const npc = resolveNpc(state, npcId);
   const topics = npc.topics.filter((t) => {
     if (t.requiresFlag && !state.flags[t.requiresFlag]) return false;
     if (t.requiresEvidence && !state.evidence[t.requiresEvidence]?.obtained) return false;
@@ -556,10 +581,14 @@ function EvidenceToast({ message }: { message: string }) {
 
 function MovePanel({
   current,
+  order,
+  day,
   onMove,
   onBack,
 }: {
   current: LocationId;
+  order: LocationId[];
+  day: 1 | 2;
   onMove: (id: LocationId) => void;
   onBack: () => void;
 }) {
@@ -567,7 +596,7 @@ function MovePanel({
     <div className="max-h-56 shrink-0 overflow-y-auto rounded-xl border border-[#c9a227] bg-[#1a2744]/95 p-3">
       <p className="mb-2 text-center text-sm font-bold text-[#f5d76e]">어디로 이동할까요?</p>
       <div className="flex flex-col gap-1.5">
-        {LOCATION_ORDER.map((id) => (
+        {order.map((id) => (
           <button
             key={id}
             type="button"
@@ -580,8 +609,9 @@ function MovePanel({
                 : "border-[#c9a227]/50 bg-[#0d1528] text-[#f5e6b8]",
             )}
           >
-            {LOCATIONS[id].name}
+            {locationName(id)}
             {id === current ? " (현재)" : ""}
+            {day === 2 && id === "backyard" && current !== "backyard" ? " · NEW" : ""}
           </button>
         ))}
         <button type="button" onClick={onBack} className="py-1 text-xs text-[#8a7a5c] underline">

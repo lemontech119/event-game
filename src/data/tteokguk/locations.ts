@@ -1,3 +1,8 @@
+import {
+  BACKYARD_LOCATION,
+  DAY2_EMPTY_OBSERVATIONS,
+  DAY2_EXAMINE_HINTS,
+} from "./day2";
 import type { DialogueLine, Hotspot, LocationDef, LocationId } from "./types";
 
 const line = (
@@ -16,6 +21,8 @@ const narr = (id: string, text: string): DialogueLine => ({
 
 /** 방/클로즈업 핫스팟 — closeup 이미지 기준으로 % 맞춤 */
 export const LOCATIONS: Record<LocationId, LocationDef> = {
+  backyard: BACKYARD_LOCATION,
+
   detention: {
     id: "detention",
     name: "왕궁 구치소 면회실",
@@ -441,6 +448,7 @@ export const LOCATIONS: Record<LocationId, LocationDef> = {
   },
 };
 
+/** 1차 조사 이동 목록 (뒷마당 없음) */
 export const LOCATION_ORDER: LocationId[] = [
   "detention",
   "kitchen",
@@ -526,6 +534,7 @@ export const EMPTY_OBSERVATIONS: Record<string, string[]> = {
     "창문으로 햇살이 들어오네. 여긴 이미 잘 아는 장소야.",
     "화분이랑 나무 바닥… 구치소에는 더 볼 게 없어. 현장으로 가자.",
   ],
+  ...DAY2_EMPTY_OBSERVATIONS,
 };
 
 /** 조사 모드 💡 힌트 (방 / 클로즈업) — 버튼을 눌렀을 때만 표시 */
@@ -541,6 +550,7 @@ export const EXAMINE_HINTS: Record<string, string> = {
   "guard:room": "책상이랑 벽시계 쪽이 중요해 보여.",
   "guard:guard": "순찰 일지랑 시계를 비교해 보자!",
   "detention:room": "단서는 현장에 있어. 주방으로 이동해 보자.",
+  ...DAY2_EXAMINE_HINTS,
 };
 
 export function observationKey(

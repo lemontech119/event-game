@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ALL_IMAGE_SRCS } from "@/data/tteokguk/assets";
-import { DEPART_LINES } from "@/data/tteokguk/npcs";
+import { INVESTIGATION2_INTRO } from "@/data/tteokguk/day2";
 import {
   ACCEPT_LINES,
   POST_TRANSFORM_LINES,
@@ -18,13 +18,25 @@ import type {
   InvestigateState,
 } from "@/data/tteokguk/types";
 import {
-  clearCourtProgress,
   createCourtReadyInvestigate,
   createCourtState,
   createCourtStateAtRound,
+  createDay2Court,
+  createRecessCourtState,
+  MAX_HEARTS,
   retryRound,
 } from "@/lib/tteokguk/court";
-import { createInvestigateState } from "@/lib/tteokguk/investigate";
+import {
+  createInvestigateState,
+  departDialogue,
+  startSecondInvestigation,
+} from "@/lib/tteokguk/investigate";
+import {
+  clearProgress,
+  hasProgressSave,
+  loadProgress,
+  saveProgress,
+} from "@/lib/tteokguk/progress";
 import { ChoiceScreen } from "./ChoiceScreen";
 import { CourtScreen } from "./CourtScreen";
 import { DialogueScene } from "./DialogueScene";
@@ -33,26 +45,59 @@ import { InvestigateScreen } from "./InvestigateScreen";
 import { TitleScreen } from "./TitleScreen";
 import { TransformSequence } from "./TransformSequence";
 
+function parseHearts(q: URLSearchParams): number {
+  const raw = Number(q.get("hearts") || "");
+  if (raw >= 1 && raw <= 5) return raw;
+  return MAX_HEARTS;
+}
+
+function isQaSession(): boolean {
+  if (typeof window === "undefined") return false;
+  const q = new URLSearchParams(window.location.search);
+  return (
+    q.get("ch2") === "1" ||
+    q.get("ch3") === "1" ||
+    q.get("day2") === "1" ||
+    q.get("inv2") === "1" ||
+    q.get("recess") === "1"
+  );
+}
+
 export default function TteokgukGame() {
   const [phase, setPhase] = useState<GamePhase>("title");
   const [postReady, setPostReady] = useState(false);
   const [invest, setInvest] = useState<InvestigateState | null>(null);
   const [court, setCourt] = useState<CourtState | null>(null);
   const [departTalk, setDepartTalk] = useState(false);
+  const [hasSave, setHasSave] = useState(() =>
+    typeof window !== "undefined" ? hasProgressSave() : false,
+  );
+  /** 1일차→2일차로 넘긴 하트 */
+  const [carriedHearts, setCarriedHearts] = useState(MAX_HEARTS);
+  const qaRef = useRef(false);
+  const recessOnce = useRef(false);
 
-  /** QA: /tteokguk?ch2=1 | ?ch3=1 | ?ch3=1&round=N */
+  /** QA URL / 이어하기 */
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const ch3 = q.get("ch3");
-    const ch2 = q.get("ch2");
+    const hearts = parseHearts(q);
 
-    if (ch3 === "1") {
-      const roundRaw = Number(q.get("round") || "0");
-      const round = (roundRaw >= 1 && roundRaw <= 5 ? roundRaw : 0) as CourtRound | 0;
+    const boot = (fn: () => void) => {
+      const id = window.setTimeout(fn, 0);
+      return () => window.clearTimeout(id);
+    };
+
+    // 우선순위: day2 → inv2 → recess → ch3 → ch2
+    if (q.get("day2") === "1") {
+      qaRef.current = true;
+      const roundRaw = Number(q.get("round") || "6");
+      const allowed: CourtRound[] = [6, 4, 5];
+      const round = (allowed.includes(roundRaw as CourtRound)
+        ? roundRaw
+        : 6) as CourtRound;
       const endingQ = q.get("ending");
-      const ready = createCourtReadyInvestigate();
-      let courtState =
-        round === 0 ? createCourtState(1) : createCourtStateAtRound(round as CourtRound);
+      const ready = createCourtReadyInvestigate(2);
+      let courtState = createCourtStateAtRound(round, hearts);
       if (endingQ === "perfect" || endingQ === "narrow" || endingQ === "guilty") {
         courtState = {
           ...courtState,
@@ -63,41 +108,156 @@ export default function TteokgukGame() {
           afterDialogue: null,
         };
       }
-      const id = window.setTimeout(() => {
+      return boot(() => {
         setInvest(ready);
         setCourt(courtState);
         setDepartTalk(false);
         setPhase("court");
-      }, 0);
-      return () => window.clearTimeout(id);
+      });
     }
 
-    if (ch2 !== "1") return;
-    const base = createInvestigateState();
-    const next: InvestigateState = {
-      ...base,
-      dialogue: null,
-      toast: null,
-      activeNpc: null,
-      mode: q.get("examine") === "1" ? "examine" : "idle",
-      flags: { ...base.flags, kitchenIntroDone: true },
-    };
-    const id = window.setTimeout(() => {
-      setInvest(next);
-      setDepartTalk(false);
-      setPhase("investigate");
-    }, 0);
-    return () => window.clearTimeout(id);
+    if (q.get("inv2") === "1") {
+      qaRef.current = true;
+      const day1 = createCourtReadyInvestigate(1);
+      // 1차 완료 상태로 만든 뒤 2차 시작 — day2 증거는 아직 없음
+      const ready = startSecondInvestigation({
+        ...day1,
+        day: 1,
+        evidence: {
+          ...day1.evidence,
+          "key-ledger": { obtained: false, updated: false },
+          lunchbox: { obtained: false, updated: false },
+          "pack-sample": { obtained: false, updated: false },
+          "pink-cover": { obtained: false, updated: false },
+          "dessert-draft": { obtained: false, updated: false },
+        },
+        flags: {
+          ...day1.flags,
+          wrapperTriangleMatched: false,
+        },
+      });
+      return boot(() => {
+        setInvest({
+          ...ready,
+          mode: q.get("examine") === "1" ? "examine" : "idle",
+        });
+        setDepartTalk(false);
+        setPhase("investigate");
+      });
+    }
+
+    if (q.get("recess") === "1") {
+      qaRef.current = true;
+      const ready = createCourtReadyInvestigate(1);
+      return boot(() => {
+        setInvest(ready);
+        setCourt(createRecessCourtState(hearts));
+        setDepartTalk(false);
+        setPhase("court");
+      });
+    }
+
+    if (q.get("ch3") === "1") {
+      qaRef.current = true;
+      const roundRaw = Number(q.get("round") || "0");
+      const endingQ = q.get("ending");
+      // 기존 호환: round 4/5는 2일차 전체 증거, 1~3은 1일차 증거
+      let round: CourtRound | 0 = 0;
+      if (roundRaw >= 1 && roundRaw <= 6) round = roundRaw as CourtRound;
+
+      const day: 1 | 2 =
+        round === 4 || round === 5 || round === 6 ? 2 : 1;
+      const ready = createCourtReadyInvestigate(day === 2 ? 2 : 1);
+      let courtState =
+        round === 0
+          ? createCourtState(1)
+          : createCourtStateAtRound(round as CourtRound, hearts);
+      if (round === 0) {
+        courtState = { ...courtState, hearts };
+      }
+      if (endingQ === "perfect" || endingQ === "narrow" || endingQ === "guilty") {
+        const ready2 = createCourtReadyInvestigate(2);
+        courtState = {
+          ...createCourtStateAtRound(5, hearts),
+          view: endingQ === "guilty" ? "ending-guilty" : "ending-innocent",
+          ending: endingQ,
+          hearts: endingQ === "perfect" ? 5 : endingQ === "narrow" ? 2 : 0,
+          dialogue: null,
+          afterDialogue: null,
+        };
+        return boot(() => {
+          setInvest(ready2);
+          setCourt(courtState);
+          setDepartTalk(false);
+          setPhase("court");
+        });
+      }
+      return boot(() => {
+        setInvest(ready);
+        setCourt(courtState);
+        setDepartTalk(false);
+        setPhase("court");
+      });
+    }
+
+    if (q.get("ch2") === "1") {
+      qaRef.current = true;
+      const base = createInvestigateState();
+      const next: InvestigateState = {
+        ...base,
+        dialogue: null,
+        toast: null,
+        activeNpc: null,
+        mode: q.get("examine") === "1" ? "examine" : "idle",
+        flags: { ...base.flags, kitchenIntroDone: true },
+      };
+      return boot(() => {
+        setInvest(next);
+        setDepartTalk(false);
+        setPhase("investigate");
+      });
+    }
+
   }, []);
+
+  // 자동 저장 (QA 제외)
+  useEffect(() => {
+    if (qaRef.current || isQaSession()) return;
+    if (phase === "title" || phase === "prologue" || phase === "choice") return;
+    if (phase === "ending-refuse") {
+      clearProgress();
+      return;
+    }
+    if (phase === "court" && court?.view === "ending-innocent") {
+      clearProgress();
+      return;
+    }
+    if (phase === "investigate" || phase === "court" || phase === "investigation2-intro") {
+      saveProgress({
+        phase,
+        invest,
+        court,
+        departTalk,
+        carriedHearts,
+      });
+    }
+  }, [phase, invest, court, departTalk, carriedHearts]);
 
   const toTitle = useCallback(() => {
     setPostReady(false);
     setInvest(null);
     setCourt(null);
     setDepartTalk(false);
-    clearCourtProgress();
+    recessOnce.current = false;
+    setHasSave(hasProgressSave());
     setPhase("title");
   }, []);
+
+  const toTitleClear = useCallback(() => {
+    clearProgress();
+    setHasSave(false);
+    toTitle();
+  }, [toTitle]);
 
   const toChoice = useCallback(() => {
     setPostReady(false);
@@ -112,7 +272,35 @@ export default function TteokgukGame() {
   const startInvestigation = useCallback(() => {
     setInvest(createInvestigateState());
     setDepartTalk(false);
+    setHasSave(true);
     setPhase("investigate");
+  }, []);
+
+  const startNewGame = useCallback(() => {
+    clearProgress();
+    setHasSave(false);
+    setPostReady(false);
+    setInvest(null);
+    setCourt(null);
+    setDepartTalk(false);
+    setCarriedHearts(MAX_HEARTS);
+    recessOnce.current = false;
+    setPhase("prologue");
+  }, []);
+
+  const continueGame = useCallback(() => {
+    const saved = loadProgress();
+    if (!saved) {
+      setHasSave(false);
+      return;
+    }
+    if (typeof saved.carriedHearts === "number") {
+      setCarriedHearts(saved.carriedHearts);
+    }
+    setInvest(saved.invest);
+    setCourt(saved.court);
+    setDepartTalk(Boolean(saved.departTalk));
+    setPhase(saved.phase);
   }, []);
 
   const onDepart = useCallback(() => {
@@ -125,15 +313,49 @@ export default function TteokgukGame() {
     setPhase("court");
   }, []);
 
+  const onRecess = useCallback(() => {
+    if (recessOnce.current) return;
+    recessOnce.current = true;
+    setCarriedHearts(court?.hearts ?? MAX_HEARTS);
+    setCourt(null);
+    setInvest((prev) => (prev ? startSecondInvestigation(prev) : prev));
+    setDepartTalk(false);
+    setHasSave(true);
+    setPhase("investigation2-intro");
+  }, [court?.hearts]);
+
+  const afterInv2Intro = useCallback(() => {
+    setPhase("investigate");
+  }, []);
+
+  const enterDay2Court = useCallback(() => {
+    setDepartTalk(false);
+    setCourt(createDay2Court(carriedHearts));
+    setPhase("court");
+  }, [carriedHearts]);
+
   const onRetryRound = useCallback(() => {
     setCourt((prev) => (prev ? retryRound(prev) : prev));
   }, []);
+
+  const onInnocentEndingTitle = useCallback(() => {
+    clearProgress();
+    setHasSave(false);
+    toTitle();
+  }, [toTitle]);
+
+  const departLines = invest ? departDialogue(invest) : [];
 
   return (
     <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-[#0d1528] text-[#f8f1dc] shadow-xl">
       <Preload />
 
-      {phase === "title" && <TitleScreen onStart={() => setPhase("prologue")} />}
+      {phase === "title" && (
+        <TitleScreen
+          onStart={startNewGame}
+          onContinue={hasSave ? continueGame : undefined}
+        />
+      )}
 
       {phase === "prologue" && (
         <DialogueScene key="prologue" lines={PROLOGUE_LINES} onComplete={() => setPhase("choice")} />
@@ -145,12 +367,15 @@ export default function TteokgukGame() {
         <DialogueScene
           key="refuse"
           lines={REFUSE_LINES}
-          onComplete={() => setPhase("ending-refuse")}
+          onComplete={() => {
+            clearProgress();
+            setPhase("ending-refuse");
+          }}
         />
       )}
 
       {phase === "ending-refuse" && (
-        <EndingRefuse onRetryChoice={toChoice} onTitle={toTitle} />
+        <EndingRefuse onRetryChoice={toChoice} onTitle={toTitleClear} />
       )}
 
       {phase === "accept-dialogue" && (
@@ -170,6 +395,15 @@ export default function TteokgukGame() {
         />
       )}
 
+      {phase === "investigation2-intro" && (
+        <DialogueScene
+          key="inv2-intro"
+          lines={INVESTIGATION2_INTRO}
+          locationText="2027년 1월 1일 오후 · 왕궁 구치소 면회실"
+          onComplete={afterInv2Intro}
+        />
+      )}
+
       {phase === "investigate" && invest && !departTalk && (
         <InvestigateScreen
           state={invest}
@@ -180,15 +414,16 @@ export default function TteokgukGame() {
             })
           }
           onDepart={onDepart}
+          hearts={invest.day === 2 ? carriedHearts : undefined}
         />
       )}
 
       {phase === "investigate" && invest && departTalk && (
         <DialogueScene
-          key="depart"
-          lines={DEPART_LINES}
+          key={`depart-${invest.day}`}
+          lines={departLines}
           showLocation={false}
-          onComplete={enterCourt}
+          onComplete={invest.day === 2 ? enterDay2Court : enterCourt}
         />
       )}
 
@@ -202,8 +437,11 @@ export default function TteokgukGame() {
             })
           }
           invest={invest}
-          onTitle={toTitle}
+          onTitle={
+            court.view === "ending-innocent" ? onInnocentEndingTitle : toTitle
+          }
           onRetryRound={onRetryRound}
+          onRecess={onRecess}
         />
       )}
     </main>

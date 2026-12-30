@@ -22,6 +22,7 @@ export type GamePhase =
   | "accept-dialogue"
   | "transform"
   | "investigate"
+  | "investigation2-intro"
   | "court"
   | "ending-court";
 
@@ -77,6 +78,7 @@ export type BackgroundKey =
   | "dessert"
   | "banquet"
   | "guard"
+  | "backyard"
   | "courtroom"
   | "ending-perfect"
   | "ending-narrow"
@@ -87,7 +89,8 @@ export type CloseupKey =
   | "storeroom"
   | "dessert"
   | "banquet"
-  | "guard";
+  | "guard"
+  | "backyard";
 
 export type LocationId =
   | "detention"
@@ -95,7 +98,8 @@ export type LocationId =
   | "storeroom"
   | "dessert"
   | "banquet"
-  | "guard";
+  | "guard"
+  | "backyard";
 
 export type EvidenceId =
   | "badge"
@@ -114,7 +118,9 @@ export type EvidenceId =
   | "patrol-log"
   | "slow-clock"
   | "scissors"
-  | "candlestick";
+  | "candlestick"
+  | "pink-cover"
+  | "dessert-draft";
 
 export type NpcId = "lion" | "tori" | "mongsil" | "pengpeng" | "choco" | "nabi" | "owl";
 
@@ -237,6 +243,8 @@ export interface ExamineNote {
 }
 
 export interface InvestigateState {
+  /** 1 = 1차 조사, 2 = 2차 조사 */
+  day: 1 | 2;
   locationId: LocationId;
   closeup: CloseupKey | null;
   mode: CommandMode;
@@ -257,8 +265,8 @@ export interface InvestigateState {
   recordDetail: EvidenceId | null;
 }
 
-/** 법정 3단계 */
-export type CourtRound = 1 | 2 | 3 | 4 | 5;
+/** 법정 라운드 — 내부 번호. 진행 순서는 1→2→3→6→4→5 */
+export type CourtRound = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type CourtView =
   | "opening"
@@ -362,6 +370,7 @@ export interface CourtState {
     | "choice"
     | "next-round"
     | "round-intro"
+    | "recess"
     | "ending"
     | "guilty"
     | null;
@@ -373,4 +382,6 @@ export interface CourtState {
   ending: CourtEndingKind | null;
   /** 하트 0이 된 라운드 (재도전용) */
   failedRound: CourtRound | null;
+  /** R5: 딸기 경단 시안(dessert-draft) 제시 완료 */
+  motiveDraftPresented?: boolean;
 }

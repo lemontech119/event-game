@@ -12,10 +12,13 @@ import { AmbientBackdrop, StageFrame } from "./StageFrame";
 export function DialogueScene({
   lines,
   showLocation = true,
+  locationText,
   onComplete,
 }: {
   lines: DialogueLine[];
   showLocation?: boolean;
+  /** 있으면 LOCATION_BANNER 대신 사용 */
+  locationText?: string;
   onComplete: () => void;
 }) {
   const [index, setIndex] = useState(0);
@@ -43,7 +46,7 @@ export function DialogueScene({
       <div className="relative z-10 flex flex-1 flex-col px-3 pb-5 pt-3 sm:px-4">
         {showLocation ? (
           <div className="mb-2 shrink-0">
-            <LocationBanner text={LOCATION_BANNER} />
+            <LocationBanner text={locationText ?? LOCATION_BANNER} />
           </div>
         ) : null}
 

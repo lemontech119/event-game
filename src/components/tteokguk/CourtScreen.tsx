@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BACKGROUNDS, evidenceImage } from "@/data/tteokguk/assets";
 import { COURT_CHOICES, roundDef } from "@/data/tteokguk/court";
 import { EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
@@ -21,7 +21,6 @@ import {
   moveStatement,
   openCourtRecord,
   openPresent,
-  persistRoundStart,
   presentEvidence,
   pressCurrent,
   selectCourtRecord,
@@ -42,12 +41,15 @@ export function CourtScreen({
   invest,
   onTitle,
   onRetryRound,
+  onRecess,
 }: {
   court: CourtState;
   setCourt: (s: CourtState | ((prev: CourtState) => CourtState)) => void;
   invest: InvestigateState;
   onTitle: () => void;
   onRetryRound: () => void;
+  /** 1일차 R3 휴정 완료 시 한 번 호출 */
+  onRecess?: () => void;
 }) {
   const def = roundDef(court.round);
   const stmts = visibleStatements(court);
@@ -57,13 +59,20 @@ export function CourtScreen({
   const isEnding =
     (court.view === "ending-guilty" && court.ending === "guilty") ||
     (court.view === "ending-innocent" && court.ending && court.ending !== "guilty");
+  const recessFired = useRef(false);
 
+  // 휴정 감지: finishDialogue가 afterDialogue를 recess로 남김
   useEffect(() => {
-    if (court.view === "testimony") {
-      persistRoundStart(court, invest);
+    if (
+      court.afterDialogue === "recess" &&
+      !court.dialogue &&
+      onRecess &&
+      !recessFired.current
+    ) {
+      recessFired.current = true;
+      onRecess();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 라운드·스테이지 진입 시
-  }, [court.round, court.stage, court.view]);
+  }, [court.afterDialogue, court.dialogue, onRecess]);
 
   if (court.view === "ending-guilty" && court.ending === "guilty") {
     return <EndingCourt kind="guilty" onRetryRound={onRetryRound} onTitle={onTitle} />;

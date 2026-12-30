@@ -68,6 +68,7 @@ export const BACKGROUNDS: Record<BackgroundKey, string> = {
   dessert: "/tteokguk/bg-04-dessert-studio.png",
   banquet: "/tteokguk/bg-05-banquet-hall.png",
   guard: "/tteokguk/bg-06-guard-post.png",
+  backyard: "/tteokguk/bg-09-backyard.png",
   courtroom: "/tteokguk/bg-07-courtroom.png",
   "ending-perfect": "/tteokguk/ending-01-perfect.png",
   "ending-narrow": "/tteokguk/ending-02-narrow.png",
@@ -80,6 +81,7 @@ export const CLOSEUPS: Record<CloseupKey, string> = {
   dessert: "/tteokguk/closeup-03-dessert-freezer.png",
   banquet: "/tteokguk/closeup-04-banquet-box.png",
   guard: "/tteokguk/closeup-05-guard-desk.png",
+  backyard: "/tteokguk/closeup-06-backyard-cart.png",
 };
 
 /** 미리 로드할 이미지 경로 */
