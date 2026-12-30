@@ -68,7 +68,7 @@ export const LOCATIONS: Record<LocationId, LocationDef> = {
           line("k-ladle-1", "조리대에 국자가 있네. 손잡이에… ‘나비’라고 적혀 있어."),
           narr("k-ladle-2", "『나비의 국자』를 획득했다. (…범행과 관련 있을까?)"),
         ],
-        alreadyLines: [line("k-ladle-a", "나비의 국자. 미끼일지도…")],
+        alreadyLines: [line("k-ladle-a", "나비의 국자. 범행과 관련 있을까…")],
       },
       {
         id: "k-zoom-bottle",
@@ -317,7 +317,7 @@ export const LOCATIONS: Record<LocationId, LocationDef> = {
         evidenceId: "candlestick",
         lines: [
           line("b-ca-1", "부러진 촛대… 장식이 깨진 것뿐인가?"),
-          narr("b-ca-2", "『부러진 촛대』를 획득했다. (미끼일지도…)"),
+          narr("b-ca-2", "『부러진 촛대』를 획득했다."),
         ],
         alreadyLines: [line("b-ca-a", "부러진 촛대. 범행과는 거리 있어 보여.")],
       },
@@ -365,7 +365,7 @@ export const LOCATIONS: Record<LocationId, LocationDef> = {
               line("c4-sc-1", "예쁜 장식용 가위네. 범행 도구로는… 아닌 듯."),
               narr("c4-sc-2", "『장식용 가위』를 획득했다."),
             ],
-            alreadyLines: [line("c4-sc-a", "장식용 가위. 미끼 증거야.")],
+            alreadyLines: [line("c4-sc-a", "장식용 가위. 범행 도구로는 아닌 듯.")],
           },
           {
             id: "c4-menu",

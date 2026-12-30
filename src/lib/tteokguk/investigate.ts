@@ -247,7 +247,7 @@ function tryMatchWrapper(state: InvestigateState): InvestigateState {
   );
 }
 
-/** pink-cover는 획득 시 바로 갱신 설명 적용 (쪼꼬가 같은 장소에 있음) */
+/** pink-cover는 획득 시 바로 갱신 설명 적용 (디저트 작업실 천 추정, 범인 단정 없음) */
 function grantPinkCover(state: InvestigateState): InvestigateState {
   return grant(state, "pink-cover", {
     updated: true,

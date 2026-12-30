@@ -73,7 +73,7 @@ export const COURT_ROUNDS: CourtRoundDef[] = [
     witnessName: "토리",
     witnessPortrait: "bunny-tori",
     witnessSpeaker: "tori",
-    title: "1일차 · 라운드 1 · 토끼 토리",
+    title: "1일차 · 1R · 토리",
     hint: "찜기에서 ‘김’이 났다는 증언… 성에 낀 찜기를 떠올려 봐!",
     introLines: [
       L("r1-i1", "judge", "거북이 판사", "turtle-judge", "증인, 이름을 밝히시오."),
@@ -230,7 +230,7 @@ export const COURT_ROUNDS: CourtRoundDef[] = [
     witnessName: "올빼",
     witnessPortrait: "owl-captain",
     witnessSpeaker: "owl",
-    title: "1일차 · 라운드 2 · 부엉이 경비대장 올빼",
+    title: "1일차 · 2R · 올빼",
     hint: "‘00:50’이라고 한 시각… 초소 벽시계가 느리지 않았나?",
     introLines: [
       L("r2-i1", "judge", "거북이 판사", "turtle-judge", "다음 증인, 경비대장 올빼."),
@@ -360,7 +360,7 @@ export const COURT_ROUNDS: CourtRoundDef[] = [
     witnessName: "나비",
     witnessPortrait: "cat-nabi",
     witnessSpeaker: "nabi",
-    title: "1일차 · 라운드 3 · 고양이 궁녀 나비",
+    title: "1일차 · 3R · 나비",
     hint: "‘이상한 일 없었다’는 말… 찜기 뚜껑의 빨간 리본을 떠올려 봐!",
     introLines: [
       L("r3-i1", "judge", "거북이 판사", "turtle-judge", "다음 증인, 궁녀 나비."),
@@ -466,7 +466,7 @@ export const COURT_ROUNDS: CourtRoundDef[] = [
     witnessName: "몽실",
     witnessPortrait: "raccoon-mongsil",
     witnessSpeaker: "mongsil",
-    title: "2일차 · 라운드 5 · 너구리 창고지기 몽실",
+    title: "2일차 · 5R · 몽실",
     hint: "물웅덩이… 뜨거운 찜기가 얼음 위에 있었던 흔적, 대나무 부스러기를 떠올려!",
     introLines: [
       L("r4-i1", "judge", "거북이 판사", "turtle-judge", "다음 증인, 창고지기 몽실."),
@@ -637,7 +637,7 @@ export const COURT_ROUNDS: CourtRoundDef[] = [
     witnessName: "펭펭",
     witnessPortrait: "penguin-pengpeng",
     witnessSpeaker: "pengpeng",
-    title: "2일차 · 라운드 6 · 펭귄 디저트 셰프 펭펭",
+    title: "2일차 · 6R · 펭펭",
     hint: "딸기잼 이야기… 깨진 병의 눈송이 스티커를 비교한 결과를 떠올려!",
     initialStage: 1,
     introLines: [

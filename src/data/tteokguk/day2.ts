@@ -88,15 +88,15 @@ export const BACKYARD_LOCATION: LocationDef = {
         ),
         line(
           "by-dr-2",
-          "모서리에 파란 눈송이 스티커도 있네. 펭펭의 잼 병에 붙어 있던 것과 같아.",
+          "모서리에 파란 눈송이 스티커도 있네. …어디서 본 것 같은데.",
           "princess",
           "공주님",
-          "princess-shocked",
+          "princess-thinking",
         ),
         narr("by-dr-3", "『딸기 경단 첫 접시 시안』을 획득했다."),
       ],
       alreadyLines: [
-        line("by-dr-a", "딸기 경단을 첫 접시로 바꾸려던 시안. 파란 눈송이 스티커가 붙어 있어."),
+        line("by-dr-a", "딸기 경단을 첫 접시로 바꾸려던 시안. 모서리 스티커가 눈에 밟혀."),
       ],
     },
     {
@@ -164,17 +164,27 @@ export const BACKYARD_LOCATION: LocationDef = {
               "c6-pc-1",
               "딸기 무늬 덮개네. 안쪽에 대나무 부스러기랑 황금빛 가루가 묻어 있어.",
             ),
-            L(
+            line(
               "c6-pc-2",
+              "이 무늬… 디저트 작업실에서 쓰던 천 같지 않아?",
+              "princess",
+              "공주님",
+              "princess-thinking",
+            ),
+            L(
+              "c6-pc-3",
               "choco",
               "쪼꼬",
-              "squirrel-surprised",
-              "어? 그 덮개는 펭펭 셰프 전용이에요! 디저트 나를 때만 쓰고, 다른 사람한테는 절대 안 빌려줘요.",
+              "squirrel-choco",
+              "음? 전 자세히 안 봤어요. 그냥 수레에 덮여 있던 천인 줄만 알았는데요.",
             ),
-            narr("c6-pc-3", "『딸기 무늬 수레 덮개』를 획득했다."),
+            narr("c6-pc-4", "『딸기 무늬 수레 덮개』를 획득했다."),
           ],
           alreadyLines: [
-            line("c6-pc-a", "펭펭 전용 딸기 무늬 덮개. 대주방 수레를 라이언만 쓴 건 아니야."),
+            line(
+              "c6-pc-a",
+              "딸기 무늬 천… 디저트 작업실에서 본 것 같기도 해. 대주방 수레를 라이언만 쓴 건 아니야.",
+            ),
           ],
         },
         {
@@ -276,7 +286,7 @@ export const DAY2_LUNCHBOX_HOTSPOT: Hotspot = {
       "mongsil",
       "몽실",
       "raccoon-panicked",
-      "그, 그 도시락은 누가 맡겼는지 저도 얼굴은 못 봤어요. 새벽에 열쇠를 빌린 사람 짐인 것 같아요…",
+      "그, 그 도시락은 누가 맡겼는지 저도 얼굴은 못 봤어요. 밤에 열쇠를 빌려 간 사람 짐인 것 같아요…",
     ),
     narr("c2-lu-d2c", "『은색 디저트 도시락』을 획득했다."),
   ],
@@ -443,13 +453,6 @@ export const RECESS_LINES: DialogueLine[] = [
     "turtle-judge",
     "올빼 대장은 뒷마당을 보존하시오. 변호인에게 뒷마당 조사와 기존 현장 재조사를 허가한다. 오늘 아침 개인 보관품과 내부 기록이라며 확인하지 못한 물건도 이제 확인할 수 있소. 내일 오전 9시, 다시 개정한다.",
   ),
-  courtL(
-    "rec-13",
-    "pengpeng",
-    "펭펭",
-    "penguin-sweating",
-    "…뒷마당이라니. 그곳까지 찾을 줄이야.",
-  ),
 ];
 
 /** 2차 조사 도입 (구치소) */
@@ -528,8 +531,8 @@ export const ROUND_6_CHOCO: CourtRoundDef = {
   witnessName: "쪼꼬",
   witnessPortrait: "squirrel-choco",
   witnessSpeaker: "choco",
-  title: "2일차 · 라운드 4 · 다람쥐 쪼꼬",
-  hint: "대주방 수레를 디저트 쪽 사람이 썼다는 흔적… 뒷마당 수레에 덮여 있던 것을 떠올려 봐!",
+  title: "2일차 · 4R · 쪼꼬",
+  hint: "대주방 수레만의 일이 아닐 수도… 뒷마당 수레에 덮여 있던 천을 떠올려 봐!",
   introLines: [
     courtL(
       "r6-i1",
@@ -551,7 +554,7 @@ export const ROUND_6_CHOCO: CourtRoundDef = {
             "choco",
             "쪼꼬",
             "squirrel-choco",
-            "앞선 증언대로라면 실제로는 1시 5분 직후였겠네요!",
+            "올빼 대장 시계가 느렸으니까… 새벽 한 시가 조금 지났을 때쯤이에요!",
           ),
         ],
       },
@@ -627,7 +630,7 @@ export const ROUND_6_CHOCO: CourtRoundDef = {
               "choco",
               "쪼꼬",
               "squirrel-surprised",
-              "맞아요! 그건 디저트 셰프 펭펭 씨 전용 덮개예요!",
+              "어…? 자세히 보니… 이건 디저트 작업실에서 쓰던 천이잖아요! 전 그걸 몰랐어요…!",
             ),
             courtL(
               "r6-hit3",
@@ -686,7 +689,7 @@ export const ROUND_6_CHOCO: CourtRoundDef = {
               "choco",
               "쪼꼬",
               "squirrel-surprised",
-              "맞아요! 그건 디저트 셰프 펭펭 씨 전용 덮개예요!",
+              "어…? 자세히 보니… 이건 디저트 작업실에서 쓰던 천이잖아요! 전 그걸 몰랐어요…!",
             ),
             courtL(
               "r6-hit3b",
@@ -796,7 +799,7 @@ export const NPCS_DAY2: Partial<Record<NpcId, NpcDef>> = {
             "choco",
             "쪼꼬",
             "squirrel-happy",
-            "이 납품 수레는 대주방에서 만든 거라 국자 문양이 있지만, 세 곳이 같이 써요.",
+            "이 납품 수레는 대주방에서 만든 거라 국자 문양이 있어요. 대주방 직원만 쓰는 걸로 알아요!",
           ),
         ],
       },
@@ -829,13 +832,25 @@ export const NPCS_DAY2: Partial<Record<NpcId, NpcDef>> = {
             "cho2-c1",
             "choco",
             "쪼꼬",
-            "squirrel-surprised",
-            "펭펭 셰프는 그 덮개를 정말 아껴요. 어제 저녁에도 자기 작업실에서 직접 챙겨 가는 걸 봤어요.",
+            "squirrel-choco",
+            "그 천이요? 전 무늬까지는 잘 안 봤어요. 수레에 덮개 하나 있던 정도만요.",
           ),
         ],
       },
     ],
     presents: [
+      {
+        evidenceId: "pink-cover",
+        lines: [
+          L(
+            "cho2-pc",
+            "choco",
+            "쪼꼬",
+            "squirrel-choco",
+            "딸기 무늬…? 음, 어디서 본 것 같기도 하고. 전 자세히 본 적이 없어서 잘 모르겠어요.",
+          ),
+        ],
+      },
       {
         evidenceId: "steamer",
         lines: [
@@ -1004,7 +1019,19 @@ export const NPCS_DAY2: Partial<Record<NpcId, NpcDef>> = {
             "pengpeng",
             "펭펭",
             "penguin-sweating",
-            "제, 제 덮개네요. 누가 가져갔겠죠. …그래요, 누군가 가져간 거예요.",
+            "아, 그거요? 디저트 작업실에서 쓰는 공용 천인데요. 누가 가져갔겠죠. …네, 공용이에요.",
+          ),
+        ],
+      },
+      {
+        evidenceId: "dessert-draft",
+        lines: [
+          L(
+            "peng2-dd",
+            "pengpeng",
+            "펭펭",
+            "penguin-sweating",
+            "차림표 시안이요? 전 장식 담당이 아니라서… 잘 모르겠네요.",
           ),
         ],
       },

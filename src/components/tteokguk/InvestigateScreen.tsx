@@ -143,7 +143,7 @@ export function InvestigateScreen({
       <AmbientBackdrop hintSrc={stageSrc} />
 
       <div className="relative z-10 flex flex-1 flex-col gap-3 px-2.5 pb-3 pt-2 sm:px-3">
-        {/* 상단 바 */}
+        {/* 상단 바 — 출발 버튼은 명령 영역으로 내려 좁은 폭에서도 잘리지 않게 */}
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="min-w-0 flex-1 rounded-lg border border-[#c9a227]/70 bg-[#0d1528]/90 px-2 py-1.5">
             <p className="truncate text-[10px] font-bold tracking-wide text-[#c9a227]/90">
@@ -168,19 +168,6 @@ export function InvestigateScreen({
             className="shrink-0 rounded-lg border border-[#c9a227] bg-[#1a2744] px-2 py-1.5 text-[11px] font-bold text-[#f5d76e]"
           >
             법정 기록
-          </button>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={onDepart}
-            className={cx(
-              "shrink-0 rounded-lg px-2 py-1.5 text-[11px] font-extrabold",
-              ready
-                ? "border-2 border-[#f5d76e] bg-gradient-to-b from-[#f5d76e] to-[#c9a227] text-[#1a1208] shadow-[0_0_12px_rgba(245,215,110,0.5)]"
-                : "border border-[#5a5040] bg-[#1a1520]/60 text-[#6a6050]",
-            )}
-          >
-            법정으로 출발!
           </button>
         </div>
 
@@ -221,25 +208,44 @@ export function InvestigateScreen({
           )}
         </div>
 
-        {/* 커맨드 — 대사창 바로 아래 gap-3 밀착 */}
+        {/* 커맨드 — 대사창 바로 아래 gap-3 밀착 (1·2차 조사 동일: 출발은 명령 아래) */}
         {showCommands && (
-          <CommandBar
-            mode={state.mode}
-            closeup={Boolean(state.closeup)}
-            onCommand={(m) => {
-              if (m === "talk" || m === "present") {
-                if (loc.npcs.length === 1) {
-                  setState((s) => (m === "talk" ? startTalk(s, loc.npcs[0]) : startPresent(s, loc.npcs[0])));
+          <>
+            <CommandBar
+              mode={state.mode}
+              closeup={Boolean(state.closeup)}
+              onCommand={(m) => {
+                if (m === "talk" || m === "present") {
+                  if (loc.npcs.length === 1) {
+                    setState((s) =>
+                      m === "talk" ? startTalk(s, loc.npcs[0]) : startPresent(s, loc.npcs[0]),
+                    );
+                  } else {
+                    setState((s) => setMode(s, m));
+                  }
                 } else {
                   setState((s) => setMode(s, m));
                 }
-              } else {
-                setState((s) => setMode(s, m));
-              }
-            }}
-            onEndExamine={() => setState((s) => setMode(s, "idle"))}
-            onExitCloseup={() => setState((s) => exitCloseup(s))}
-          />
+              }}
+              onEndExamine={() => setState((s) => setMode(s, "idle"))}
+              onExitCloseup={() => setState((s) => exitCloseup(s))}
+            />
+            {state.mode === "idle" && (
+              <button
+                type="button"
+                disabled={!ready}
+                onClick={onDepart}
+                className={cx(
+                  "w-full shrink-0 rounded-xl px-3 py-3 text-sm font-extrabold active:scale-95",
+                  ready
+                    ? "border-2 border-[#f5d76e] bg-gradient-to-b from-[#f5d76e] to-[#c9a227] text-[#1a1208] shadow-[0_0_12px_rgba(245,215,110,0.5)]"
+                    : "border border-[#5a5040] bg-[#1a1520]/60 text-[#6a6050]",
+                )}
+              >
+                법정으로 출발!
+              </button>
+            )}
+          </>
         )}
 
         {showSubPanel && state.mode === "talk" && state.activeNpc && (
