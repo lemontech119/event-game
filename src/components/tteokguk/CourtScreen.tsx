@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BACKGROUNDS, evidenceImage } from "@/data/tteokguk/assets";
 import { COURT_CHOICES, roundDef } from "@/data/tteokguk/court";
 import { EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
@@ -21,7 +21,6 @@ import {
   moveStatement,
   openCourtRecord,
   openPresent,
-  persistRoundStart,
   presentEvidence,
   pressCurrent,
   selectCourtRecord,
@@ -42,12 +41,15 @@ export function CourtScreen({
   invest,
   onTitle,
   onRetryRound,
+  onRecess,
 }: {
   court: CourtState;
   setCourt: (s: CourtState | ((prev: CourtState) => CourtState)) => void;
   invest: InvestigateState;
   onTitle: () => void;
   onRetryRound: () => void;
+  /** 1일차 R3 휴정 완료 시 한 번 호출 */
+  onRecess?: () => void;
 }) {
   const def = roundDef(court.round);
   const stmts = visibleStatements(court);
@@ -57,13 +59,21 @@ export function CourtScreen({
   const isEnding =
     (court.view === "ending-guilty" && court.ending === "guilty") ||
     (court.view === "ending-innocent" && court.ending && court.ending !== "guilty");
+  const recessFired = useRef(false);
+  const [dlgPortrait, setDlgPortrait] = useState<PortraitKey | null>(null);
 
+  // 휴정 감지: finishDialogue가 afterDialogue를 recess로 남김
   useEffect(() => {
-    if (court.view === "testimony") {
-      persistRoundStart(court, invest);
+    if (
+      court.afterDialogue === "recess" &&
+      !court.dialogue &&
+      onRecess &&
+      !recessFired.current
+    ) {
+      recessFired.current = true;
+      onRecess();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 라운드·스테이지 진입 시
-  }, [court.round, court.stage, court.view]);
+  }, [court.afterDialogue, court.dialogue, onRecess]);
 
   if (court.view === "ending-guilty" && court.ending === "guilty") {
     return <EndingCourt kind="guilty" onRetryRound={onRetryRound} onTitle={onTitle} />;
@@ -72,7 +82,9 @@ export function CourtScreen({
     return <EndingCourt kind={court.ending} onTitle={onTitle} />;
   }
 
-  const stagePortrait = portraitForView(court, stmt?.id, def.witnessPortrait);
+  const stagePortrait =
+    (hasDialogue && dlgPortrait) ||
+    portraitForView(court, stmt?.id, def.witnessPortrait);
   const stageSpeaker = speakerForPortrait(stagePortrait, def.witnessSpeaker);
 
   return (
@@ -125,7 +137,11 @@ export function CourtScreen({
             <CourtDialogueQueue
               key={court.dialogue![0]?.id + String(court.dialogue!.length)}
               lines={court.dialogue}
-              onDone={() => setCourt((s) => finishDialogue(s))}
+              onPortrait={setDlgPortrait}
+              onDone={() => {
+                setDlgPortrait(null);
+                setCourt((s) => finishDialogue(s));
+              }}
             />
           ) : court.view === "choice" && court.activeChoiceId ? (
             <ChoicePanel
@@ -254,12 +270,18 @@ function TestimonyPanel({
 function CourtDialogueQueue({
   lines,
   onDone,
+  onPortrait,
 }: {
   lines: DialogueLine[] | null;
   onDone: () => void;
+  onPortrait?: (p: PortraitKey | null) => void;
 }) {
   const [i, setI] = useState(0);
   const line = lines![i];
+
+  useEffect(() => {
+    onPortrait?.(line?.portrait ?? null);
+  }, [line?.portrait, line?.id, onPortrait]);
 
   return (
     <div className="flex shrink-0 flex-col gap-2">

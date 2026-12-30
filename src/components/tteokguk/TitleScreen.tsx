@@ -3,7 +3,13 @@
 import { BACKGROUNDS, GAME_BADGE, GAME_SUBTITLE, GAME_TITLE } from "@/data/tteokguk/assets";
 import { AmbientBackdrop, StageFrame } from "./StageFrame";
 
-export function TitleScreen({ onStart }: { onStart: () => void }) {
+export function TitleScreen({
+  onStart,
+  onContinue,
+}: {
+  onStart: () => void;
+  onContinue?: () => void;
+}) {
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <AmbientBackdrop hintSrc={BACKGROUNDS.title} />
@@ -28,13 +34,24 @@ export function TitleScreen({ onStart }: { onStart: () => void }) {
 
         <div className="flex-1" />
 
-        <button
-          type="button"
-          onClick={onStart}
-          className="animate-pop mt-5 w-full max-w-xs rounded-xl border-2 border-[#f5d76e] bg-gradient-to-b from-[#2a3d66] to-[#121c33] py-3.5 text-lg font-extrabold text-[#f5e6b8] shadow-[0_8px_20px_rgba(0,0,0,0.4)] active:scale-95"
-        >
-          게임 시작
-        </button>
+        <div className="mt-5 flex w-full max-w-xs flex-col gap-2.5">
+          {onContinue && (
+            <button
+              type="button"
+              onClick={onContinue}
+              className="animate-pop w-full rounded-xl border-2 border-[#f5d76e] bg-gradient-to-b from-[#f5d76e] to-[#c9a227] py-3.5 text-lg font-extrabold text-[#1a1208] shadow-[0_8px_20px_rgba(0,0,0,0.4)] active:scale-95"
+            >
+              이어하기
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onStart}
+            className="animate-pop w-full rounded-xl border-2 border-[#f5d76e] bg-gradient-to-b from-[#2a3d66] to-[#121c33] py-3.5 text-lg font-extrabold text-[#f5e6b8] shadow-[0_8px_20px_rgba(0,0,0,0.4)] active:scale-95"
+          >
+            게임 시작
+          </button>
+        </div>
       </div>
     </div>
   );

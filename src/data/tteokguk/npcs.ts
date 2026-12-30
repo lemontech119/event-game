@@ -25,7 +25,7 @@ export const NPCS: Record<NpcId, NpcDef> = {
         label: "사건에 대해",
         lines: [
           L("lion-case-1", "lion", "라이언", "lion-crying", "공주님, 전 정말 억울해요… 황금 만두는 제가 안 훔쳤어요!"),
-          L("lion-case-2", "lion", "라이언", "lion-chef", "간밤에 찜기를 창고에 넣었다가… 아침에 앞치마랑 포장지가 그 안에 있었다고…"),
+          L("lion-case-2", "lion", "라이언", "lion-chef", "간밤에 찜기를 주방에 준비해 뒀는데… 아침에 앞치마랑 포장지가 그 안에 있었다고…"),
         ],
       },
       {
@@ -94,12 +94,15 @@ export const NPCS: Record<NpcId, NpcDef> = {
     presents: [
       {
         evidenceId: "steamer",
-        grantEvidence: "key-ledger",
-        setFlag: undefined,
+        // 1차 조사: 장부 지급 없음 (법원 허가 전). 2차 조사 NPC 덮어쓰기에서 지급.
         lines: [
-          L("mon-p1", "mongsil", "몽실", "raccoon-panicked", "이, 이 성에 낀 찜기…?! 창고에서만 저렇게 성에가…!"),
-          L("mon-p2", "mongsil", "몽실", "raccoon-panicked", "알겠어요! 열쇠 대출 장부를 보여드릴게요… 이름칸은 비어 있지만요."),
-          L("mon-p3", "narrator", undefined, undefined, "『창고 열쇠 대출 장부』를 획득했다!"),
+          L(
+            "mon-p1d1",
+            "mongsil",
+            "몽실",
+            "raccoon-panicked",
+            "성에 낀 찜기…! 그래도 창고 장부는 내부 기록이라 법원의 허가 없이는 못 보여 드려요.",
+          ),
         ],
       },
     ],

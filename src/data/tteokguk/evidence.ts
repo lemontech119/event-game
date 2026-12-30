@@ -127,9 +127,27 @@ export const EVIDENCE_LIST: EvidenceDef[] = [
     bait: true,
     description: "연회장 구석의 부러진 촛대. 새해 장식이 부서진 것뿐일지도.",
   },
+  {
+    id: "pink-cover",
+    number: 18,
+    name: "딸기 무늬 수레 덮개",
+    core: true,
+    description:
+      "뒷마당 납품 수레를 덮고 있던 딸기 무늬 분홍 천. 안쪽에 대나무 부스러기와 황금빛 가루가 묻어 있다.",
+    updatedDescription:
+      "쪼꼬의 말로는 디저트 셰프 펭펭만 쓰는 운반용 덮개다. 대주방 수레를 썼다고 해서 라이언이 끈 것은 아니다!",
+  },
+  {
+    id: "dessert-draft",
+    number: 19,
+    name: "딸기 경단 첫 접시 시안",
+    core: true,
+    description:
+      "뒷마당 처마 아래 상자에서 찾은 구겨진 차림표 시안. 첫 접시 그림이 딸기 경단으로 바뀌어 있고, 황금 만두 그림에는 줄이 그어져 있다. 모서리에는 파란 눈송이 스티커가 붙어 있다.",
+  },
 ];
 
-/** 법정 기록에 표시하는 16종 (미끼 포함, 번호 순) */
+/** 법정 기록 표시 순서 (획득분만 노출) */
 export const COURT_RECORD_IDS: EvidenceId[] = [
   "badge",
   "apron",
@@ -147,70 +165,9 @@ export const COURT_RECORD_IDS: EvidenceId[] = [
   "patrol-log",
   "slow-clock",
   "scissors",
-  // candlestick is 17th bait - user said 16 total. Let me recount.
+  "pink-cover",
+  "dessert-draft",
 ];
-
-/**
- * 사용자 명세: 핵심 13 + 미끼 3 = 16.
- * 핵심: apron~slow-clock (badge 제외 현장 단서 13) + badge는 시작 증거
- * 미끼: ladle, scissors, candlestick
- * 기록 총 16 = badge + 12 core? Wait: badge + 13 core + 3 bait would be 17.
- *
- * Re-read: "16종 증거품 (핵심 13 + 미끼 3)"
- * So total 16 = 13 core + 3 bait. Badge is either one of the 13 cores OR not counted separately.
- * Spec says ① 변호사 배지 auto-register. So badge is evidence #1 of the 16.
- * Core 13 likely includes badge: badge + 12 others = 13? Or badge + apron...slow-clock without one.
- *
- * Numbered in user message: ①-⑥, ⑧-⑮ = 14 items + 3 bait = 17 if ⑦ skipped is ladle.
- * If ⑦ is ladle (bait), then cores are ①-⑥,⑧-⑮ = 14 cores + 2 more bait = wrong.
- *
- * Simplest: treat as 16 display slots:
- * 1 badge, 2-6 cores, 7 ladle bait, 8-15 cores, and scissors+candlestick as extra bait...
- * That's 15 + 2 = 17.
- *
- * I'll use 16 items for the counter: exclude candlestick from the 16 count OR exclude scissors.
- * User listed both bait2 and bait3. And badge. And ①-⑥ ⑧-⑮.
- *
- * Count cores without badge: ②③④⑤⑥⑧⑨⑩⑪⑫⑬⑭⑮ = 13 cores. Badge separate start.
- * Bait 3. Total obtained possible = 1+13+3 = 17.
- * "법정 기록 (N/16)" — maybe they meant ~16 and badge is included in 16 replacing one?
- *
- * I'll show N/16 where 16 = badge + 12 most important + 3 bait? No.
- *
- * Practical approach: COURT_RECORD shows all obtained from a list of 16:
- * badge, apron, steamer, wrapper, pink-soup, glass-bottle, ladle, bamboo, ribbon,
- * key-ledger, lunchbox, pack-sample, menu, patrol-log, slow-clock, scissors
- * And candlestick as 17th optional bait still obtainable but counter is max(16).
- *
- * Or include candlestick and use N/17. User said N/16.
- *
- * Final: 16 items including all 3 bait and badge, with 12 field cores + badge = 13 "핵심" wait that's 13 if we drop one of ⑧-⑮.
- *
- * Drop nothing from cores for completion check: need 13 cores (②-⑥,⑧-⑮) = 13 without badge.
- * Display: badge + 13 cores + 2 bait = 16, drop one bait? User wants all 3 bait.
- *
- * I'll go with N obtained / 16 where the 16 are:
- * badge, apron, steamer, wrapper, pink-soup, glass-bottle, bamboo, ribbon, key-ledger,
- * lunchbox, pack-sample, menu, patrol-log, slow-clock, ladle, scissors
- * candlestick still exists as examine-able bait but also counts - actually include candlestick
- * and use Math.min(obtained, 16) or just show obtained/16 with 17 possible - messy.
- *
- * BEST: show `획득 N` and progress `핵심 X/13`. Header button `법정 기록 (N)` without /16 strict,
- * or N/16 with 16 = 13 core + 3 bait (badge always owned so not in N). 
- * "법정 기록 (N/16)" with badge always there: N includes badge so starts at 1/16.
- * 13 core includes badge: badge+apron+steamer+wrapper+pink+bottle+bamboo+ribbon+ledger+lunch+sample+menu+patrol = 13,
- * slow-clock is update/required separately? User listed ⑮ as evidence.
- *
- * I'll define CORE_IDS as the 13 required for departure (including updates flags separately):
- * apron, steamer, wrapper, pink-soup, glass-bottle, bamboo, ribbon, key-ledger, lunchbox,
- * pack-sample, menu, patrol-log, slow-clock
- * RECORD_IDS (16): those 13 + badge + ladle + scissors  (candlestick as 17th fun bait, still in record)
- *
- * Actually include all 17 in record UI but label header as 획득 수. User said N/16 - I'll use 16 =
- * badge + 13 cores + ladle + scissors, candlestick still collectible shown in list making 17 entries.
- *
- * Simplest UX matching "N/16": all evidence defs that are in EVIDENCE_ORDER of length 16.
- */
 
 export const EVIDENCE_ORDER: EvidenceId[] = [
   "badge",
@@ -229,12 +186,15 @@ export const EVIDENCE_ORDER: EvidenceId[] = [
   "patrol-log",
   "slow-clock",
   "scissors",
+  "pink-cover",
+  "dessert-draft",
 ];
 
-/** 부러진 촛대는 보너스 미끼 (목록에는 보이되 16종 카운트 외) */
+/** 부러진 촛대는 보너스 미끼 */
 export const BONUS_BAIT: EvidenceId = "candlestick";
 
-export const CORE_EVIDENCE_IDS: EvidenceId[] = [
+/** 1차 조사 핵심 증거 (10개) */
+export const CORE_EVIDENCE_DAY1: EvidenceId[] = [
   "apron",
   "steamer",
   "wrapper",
@@ -242,12 +202,24 @@ export const CORE_EVIDENCE_IDS: EvidenceId[] = [
   "glass-bottle",
   "bamboo",
   "ribbon",
-  "key-ledger",
-  "lunchbox",
-  "pack-sample",
   "menu",
   "patrol-log",
   "slow-clock",
+];
+
+/** 2차 조사 핵심 증거 (5개) */
+export const CORE_EVIDENCE_DAY2: EvidenceId[] = [
+  "key-ledger",
+  "pack-sample",
+  "lunchbox",
+  "pink-cover",
+  "dessert-draft",
+];
+
+/** 전체 핵심 (레거시·완료 집계용) */
+export const CORE_EVIDENCE_IDS: EvidenceId[] = [
+  ...CORE_EVIDENCE_DAY1,
+  ...CORE_EVIDENCE_DAY2,
 ];
 
 export function evidenceById(id: EvidenceId): EvidenceDef {

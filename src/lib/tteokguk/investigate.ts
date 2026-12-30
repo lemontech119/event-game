@@ -1,4 +1,19 @@
-import { CORE_EVIDENCE_IDS, EVIDENCE_ORDER, evidenceById } from "@/data/tteokguk/evidence";
+import {
+  CORE_EVIDENCE_DAY1,
+  CORE_EVIDENCE_DAY2,
+  EVIDENCE_LIST,
+  EVIDENCE_ORDER,
+  evidenceById,
+} from "@/data/tteokguk/evidence";
+import {
+  DAY1_LUNCHBOX_HOTSPOT,
+  DAY1_PACK_HOTSPOT,
+  DAY2_LUNCHBOX_HOTSPOT,
+  DAY2_PACK_HOTSPOT,
+  DEPART_LINES_DAY2,
+  LOCATION_ORDER_DAY2,
+  NPCS_DAY2,
+} from "@/data/tteokguk/day2";
 import { LOCATIONS, LOCATION_ORDER } from "@/data/tteokguk/locations";
 import { DEPART_LINES, KITCHEN_INTRO, NPCS } from "@/data/tteokguk/npcs";
 import type {
@@ -8,14 +23,16 @@ import type {
   Hotspot,
   InvestigateFlags,
   InvestigateState,
+  LocationDef,
   LocationId,
+  NpcDef,
   NpcId,
 } from "@/data/tteokguk/types";
 
 function emptyEvidence(): InvestigateState["evidence"] {
   const e = {} as InvestigateState["evidence"];
-  for (const id of [...EVIDENCE_ORDER, "candlestick" as EvidenceId]) {
-    e[id] = { obtained: false, updated: false };
+  for (const def of EVIDENCE_LIST) {
+    e[def.id] = { obtained: false, updated: false };
   }
   return e;
 }
@@ -34,6 +51,7 @@ export function createInvestigateState(): InvestigateState {
   const evidence = emptyEvidence();
   evidence.badge = { obtained: true, updated: false };
   return {
+    day: 1,
     locationId: "kitchen",
     closeup: null,
     mode: "idle",
@@ -49,51 +67,133 @@ export function createInvestigateState(): InvestigateState {
   };
 }
 
+/** 2차 조사 시작 — 증거·플래그·하트 관련 조사 상태 유지 */
+export function startSecondInvestigation(prev: InvestigateState): InvestigateState {
+  return {
+    ...prev,
+    day: 2,
+    locationId: "backyard",
+    closeup: null,
+    mode: "idle",
+    dialogue: null,
+    examineNote: null,
+    toast: null,
+    activeNpc: null,
+    presentEvidence: null,
+    showRecord: false,
+    recordDetail: null,
+  };
+}
+
+export function locationOrderFor(state: InvestigateState): LocationId[] {
+  return state.day === 2 ? LOCATION_ORDER_DAY2 : LOCATION_ORDER;
+}
+
+export function resolveNpc(state: InvestigateState, npcId: NpcId): NpcDef {
+  if (state.day === 2 && NPCS_DAY2[npcId]) {
+    return NPCS_DAY2[npcId]!;
+  }
+  return NPCS[npcId];
+}
+
+function patchHotspotList(list: Hotspot[], day: 1 | 2): Hotspot[] {
+  return list.map((h) => {
+    if (h.id === "c2-box") {
+      return day === 1 ? DAY1_LUNCHBOX_HOTSPOT : DAY2_LUNCHBOX_HOTSPOT;
+    }
+    if (h.id === "c3-pack") {
+      return day === 1 ? DAY1_PACK_HOTSPOT : DAY2_PACK_HOTSPOT;
+    }
+    return h;
+  });
+}
+
+export function resolveLocation(state: InvestigateState): LocationDef {
+  const base = LOCATIONS[state.locationId];
+  if (state.locationId === "backyard") return base;
+
+  const roomHotspots = patchHotspotList(base.roomHotspots, state.day);
+  const closeups: LocationDef["closeups"] = {};
+  for (const [key, cu] of Object.entries(base.closeups)) {
+    if (!cu) continue;
+    closeups[key as keyof LocationDef["closeups"]] = {
+      ...cu,
+      hotspots: patchHotspotList(cu.hotspots, state.day),
+    };
+  }
+
+  // 2차 조사: 연회장에는 나비만 (쪼꼬는 뒷마당)
+  let npcs = base.npcs;
+  if (state.day === 2 && state.locationId === "banquet") {
+    npcs = ["nabi"];
+  }
+
+  return { ...base, roomHotspots, closeups, npcs };
+}
+
 export function obtainedCount(state: InvestigateState): number {
   return EVIDENCE_ORDER.filter((id) => state.evidence[id]?.obtained).length;
 }
 
 export function coreObtainedCount(state: InvestigateState): number {
-  return CORE_EVIDENCE_IDS.filter((id) => state.evidence[id]?.obtained).length;
+  const cores = state.day === 2 ? CORE_EVIDENCE_DAY2 : CORE_EVIDENCE_DAY1;
+  return cores.filter((id) => state.evidence[id]?.obtained).length;
 }
 
 export function canDepart(state: InvestigateState): boolean {
-  const cores = CORE_EVIDENCE_IDS.every((id) => state.evidence[id]?.obtained);
-  return (
-    cores &&
-    state.flags.bottleSnowflakeMatched &&
-    state.flags.wrapperTriangleMatched &&
-    state.evidence["key-ledger"].obtained &&
-    state.flags.owlClockTestimony &&
-    state.evidence["slow-clock"].obtained
-  );
+  if (state.day === 1) {
+    const cores = CORE_EVIDENCE_DAY1.every((id) => state.evidence[id]?.obtained);
+    return (
+      cores &&
+      state.flags.bottleSnowflakeMatched &&
+      state.flags.owlClockTestimony &&
+      state.evidence["slow-clock"].obtained
+    );
+  }
+  // day 2
+  const cores = CORE_EVIDENCE_DAY2.every((id) => state.evidence[id]?.obtained);
+  return cores && state.flags.wrapperTriangleMatched;
 }
 
 export function missingCoreHints(state: InvestigateState): string {
   const missing: string[] = [];
-  const map: Partial<Record<EvidenceId, string>> = {
-    apron: "왕국 대주방 바닥 확대(찜기)",
-    steamer: "왕국 대주방 바닥 확대(찜기)",
-    wrapper: "왕국 대주방 바닥 확대(찜기)",
-    "pink-soup": "왕국 대주방 솥",
-    "glass-bottle": "왕국 대주방 바닥 확대(깨진 병)",
-    bamboo: "얼음 창고 확대",
-    ribbon: "얼음 창고 확대",
-    "key-ledger": "창고에서 몽실에게 『차가운 찜기』 제시",
-    lunchbox: "얼음 창고 확대",
-    "pack-sample": "디저트 작업실 확대",
-    menu: "신년 연회장 확대",
-    "patrol-log": "경비 초소 확대",
-    "slow-clock": "경비 초소 확대(시계 비교)",
-  };
-  for (const id of CORE_EVIDENCE_IDS) {
-    if (!state.evidence[id]?.obtained && map[id]) missing.push(map[id]!);
+  if (state.day === 1) {
+    const map: Partial<Record<EvidenceId, string>> = {
+      apron: "왕국 대주방 바닥 확대(찜기)",
+      steamer: "왕국 대주방 바닥 확대(찜기)",
+      wrapper: "왕국 대주방 바닥 확대(찜기)",
+      "pink-soup": "왕국 대주방 솥",
+      "glass-bottle": "왕국 대주방 바닥 확대(깨진 병)",
+      bamboo: "얼음 창고 확대",
+      ribbon: "얼음 창고 확대",
+      menu: "신년 연회장 확대",
+      "patrol-log": "경비 초소 확대",
+      "slow-clock": "경비 초소 확대(시계 비교)",
+    };
+    for (const id of CORE_EVIDENCE_DAY1) {
+      if (!state.evidence[id]?.obtained && map[id]) missing.push(map[id]!);
+    }
+    if (!state.flags.bottleSnowflakeMatched) missing.push("깨진 병 ↔ 디저트 냉동고 스티커 비교");
+    if (!state.flags.owlClockTestimony) missing.push("올빼에게 『야간 순찰 일지』 제시");
+  } else {
+    const map: Partial<Record<EvidenceId, string>> = {
+      "key-ledger": "창고에서 몽실에게 『차가운 찜기』 제시",
+      lunchbox: "얼음 창고 확대(은색 도시락)",
+      "pack-sample": "디저트 작업실 확대",
+      "pink-cover": "왕궁 뒷마당 납품 수레 확대",
+      "dessert-draft": "왕궁 뒷마당 처마 아래 상자",
+    };
+    for (const id of CORE_EVIDENCE_DAY2) {
+      if (!state.evidence[id]?.obtained && map[id]) missing.push(map[id]!);
+    }
+    if (!state.flags.wrapperTriangleMatched) missing.push("황금 포장지 ↔ 삼각 견본 비교");
   }
-  if (!state.flags.bottleSnowflakeMatched) missing.push("깨진 병 ↔ 디저트 냉동고 스티커 비교");
-  if (!state.flags.wrapperTriangleMatched) missing.push("황금 포장지 ↔ 삼각 견본 비교");
-  if (!state.flags.owlClockTestimony) missing.push("올빼에게 『야간 순찰 일지』 제시");
   const uniq = [...new Set(missing)];
-  if (uniq.length === 0) return "공주님, 이제 법정에 가도 될 것 같아요!";
+  if (uniq.length === 0) {
+    return state.day === 2
+      ? "공주님, 이제 2일차 법정에 가도 될 것 같아요!"
+      : "공주님, 이제 법정에 가도 될 것 같아요!";
+  }
   return `아직 이쪽을 확인해 보세요: ${uniq.slice(0, 2).join(" · ")}`;
 }
 
@@ -147,6 +247,14 @@ function tryMatchWrapper(state: InvestigateState): InvestigateState {
   );
 }
 
+/** pink-cover는 획득 시 바로 갱신 설명 적용 (쪼꼬가 같은 장소에 있음) */
+function grantPinkCover(state: InvestigateState): InvestigateState {
+  return grant(state, "pink-cover", {
+    updated: true,
+    toast: "증거품 획득! 『딸기 무늬 수레 덮개』",
+  });
+}
+
 export function setMode(state: InvestigateState, mode: CommandMode): InvestigateState {
   return {
     ...state,
@@ -159,6 +267,9 @@ export function setMode(state: InvestigateState, mode: CommandMode): Investigate
 }
 
 export function moveTo(state: InvestigateState, locationId: LocationId): InvestigateState {
+  const allowed = locationOrderFor(state);
+  if (!allowed.includes(locationId)) return state;
+  if (state.day === 1 && locationId === "backyard") return state;
   return {
     ...state,
     locationId,
@@ -183,7 +294,6 @@ export function clearDialogue(state: InvestigateState): InvestigateState {
   return {
     ...state,
     dialogue: null,
-    /** 클로즈업·조사 모드면 유지 (빈 곳 관찰 후에도 조사 계속) */
     mode: state.closeup || state.mode === "examine" ? "examine" : "idle",
     flags: { ...state.flags, kitchenIntroDone: true },
     activeNpc: null,
@@ -191,11 +301,7 @@ export function clearDialogue(state: InvestigateState): InvestigateState {
   };
 }
 
-/** 빈 곳 관찰 — 논블로킹 안내 문구만 갱신 (터치·커맨드 유지) */
-export function observeEmpty(
-  state: InvestigateState,
-  text: string,
-): InvestigateState {
+export function observeEmpty(state: InvestigateState, text: string): InvestigateState {
   return {
     ...state,
     mode: "examine",
@@ -207,11 +313,7 @@ export function observeEmpty(
   };
 }
 
-/** 조사 힌트 — 논블로킹 안내 문구 (자동 표시 금지 — 버튼에서만 호출) */
-export function showExamineHint(
-  state: InvestigateState,
-  text: string,
-): InvestigateState {
+export function showExamineHint(state: InvestigateState, text: string): InvestigateState {
   return {
     ...state,
     mode: "examine",
@@ -223,16 +325,18 @@ export function showExamineHint(
   };
 }
 
-/** 이미 조사를 끝낸 핫스팟인지 (체크 배지용) */
 export function isHotspotDone(state: InvestigateState, hotspot: Hotspot): boolean {
   if (hotspot.evidenceId) {
     return Boolean(state.evidence[hotspot.evidenceId]?.obtained);
   }
   if (hotspot.id === "c3-jam") return state.flags.seenJamStickers;
   if (hotspot.id === "c4-box") return state.flags.ribbonBoxChecked;
+  // day1 examine-only placeholders: revisit still shows done? no check until obtained on day2
+  if (hotspot.id === "c2-box" && state.day === 1) return false;
+  if (hotspot.id === "c3-pack" && state.day === 1) return false;
   if (hotspot.kind === "closeup" && hotspot.closeup) {
-    const nested =
-      LOCATIONS[state.locationId].closeups[hotspot.closeup]?.hotspots ?? [];
+    const loc = resolveLocation(state);
+    const nested = loc.closeups[hotspot.closeup]?.hotspots ?? [];
     if (nested.length === 0) return false;
     return nested.every((h) => isHotspotDone(state, h));
   }
@@ -240,10 +344,18 @@ export function isHotspotDone(state: InvestigateState, hotspot: Hotspot): boolea
 }
 
 export function openRecord(state: InvestigateState, open: boolean): InvestigateState {
-  return { ...state, showRecord: open, recordDetail: open ? state.recordDetail : null, mode: open ? state.mode : state.mode };
+  return {
+    ...state,
+    showRecord: open,
+    recordDetail: open ? state.recordDetail : null,
+    mode: open ? state.mode : state.mode,
+  };
 }
 
-export function selectRecordDetail(state: InvestigateState, id: EvidenceId | null): InvestigateState {
+export function selectRecordDetail(
+  state: InvestigateState,
+  id: EvidenceId | null,
+): InvestigateState {
   return { ...state, recordDetail: id };
 }
 
@@ -282,7 +394,6 @@ function jamExamineLines(state: InvestigateState): { state: InvestigateState; li
 }
 
 export function examineHotspot(state: InvestigateState, hotspot: Hotspot): InvestigateState {
-  // 클로즈업 진입
   if (hotspot.kind === "closeup" && hotspot.closeup) {
     return {
       ...state,
@@ -294,7 +405,6 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
     };
   }
 
-  // 리본 상자
   if (hotspot.id === "c4-box") {
     return {
       ...state,
@@ -302,17 +412,23 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
       dialogue: hotspot.lines ?? null,
       examineNote: null,
       toast: "쪼꼬와 ‘여분 리본’에 대해 대화할 수 있게 되었다!",
-      mode: "idle",
+      mode: state.closeup ? "examine" : "idle",
     };
   }
 
-  // 잼 병 비교
   if (hotspot.id === "c3-jam") {
     const { state: next, lines } = jamExamineLines(state);
-    return { ...next, dialogue: lines, examineNote: null, mode: "idle" };
+    return {
+      ...next,
+      dialogue: lines,
+      examineNote: null,
+      mode: state.closeup ? "examine" : "idle",
+    };
   }
 
-  // 증거 획득
+  // 클로즈업 안에서는 조사 모드를 유지해 연속 클릭이 끊기지 않게 한다.
+  const afterExamineMode = state.closeup ? ("examine" as const) : ("idle" as const);
+
   if (hotspot.evidenceId) {
     const id = hotspot.evidenceId;
     const already = state.evidence[id]?.obtained;
@@ -321,17 +437,18 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
         ...state,
         dialogue: hotspot.alreadyLines ?? hotspot.lines ?? null,
         examineNote: null,
-        mode: "idle",
+        mode: afterExamineMode,
       };
     }
-    let next = grant(state, id);
+    let next =
+      id === "pink-cover" ? grantPinkCover(state) : grant(state, id);
     if (id === "pack-sample" || id === "wrapper") next = tryMatchWrapper(next);
     if (id === "glass-bottle") next = tryMatchBottle(next);
     return {
       ...next,
       dialogue: hotspot.lines ?? null,
       examineNote: null,
-      mode: "idle",
+      mode: afterExamineMode,
     };
   }
 
@@ -339,7 +456,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
     ...state,
     dialogue: hotspot.lines ?? null,
     examineNote: null,
-    mode: "idle",
+    mode: afterExamineMode,
   };
 }
 
@@ -348,7 +465,7 @@ export function startTalk(state: InvestigateState, npcId: NpcId): InvestigateSta
 }
 
 export function talkTopic(state: InvestigateState, topicId: string): InvestigateState {
-  const npc = state.activeNpc ? NPCS[state.activeNpc] : null;
+  const npc = state.activeNpc ? resolveNpc(state, state.activeNpc) : null;
   if (!npc) return state;
   if (topicId === "hint" && npc.id === "lion") {
     const hint = missingCoreHints(state);
@@ -373,11 +490,17 @@ export function talkTopic(state: InvestigateState, topicId: string): Investigate
 }
 
 export function startPresent(state: InvestigateState, npcId: NpcId): InvestigateState {
-  return { ...state, mode: "present", activeNpc: npcId, presentEvidence: null, dialogue: null };
+  return {
+    ...state,
+    mode: "present",
+    activeNpc: npcId,
+    presentEvidence: null,
+    dialogue: null,
+  };
 }
 
 export function presentToNpc(state: InvestigateState, evidenceId: EvidenceId): InvestigateState {
-  const npc = state.activeNpc ? NPCS[state.activeNpc] : null;
+  const npc = state.activeNpc ? resolveNpc(state, state.activeNpc) : null;
   if (!npc) return state;
   const hit = npc.presents.find((p) => p.evidenceId === evidenceId);
   if (!hit) {
@@ -502,12 +625,16 @@ export function compareEvidence(state: InvestigateState, id: EvidenceId): Invest
   };
 }
 
-export function departDialogue(): DialogueLine[] {
-  return DEPART_LINES;
+export function departDialogue(state: InvestigateState): DialogueLine[] {
+  return state.day === 2 ? DEPART_LINES_DAY2 : DEPART_LINES;
 }
 
 export function locationName(id: LocationId): string {
   return LOCATIONS[id].name;
 }
 
-export { LOCATIONS, LOCATION_ORDER, NPCS };
+export function investigationLabel(state: InvestigateState): string {
+  return state.day === 2 ? "2차 조사" : "1차 조사";
+}
+
+export { LOCATIONS, LOCATION_ORDER, LOCATION_ORDER_DAY2, NPCS };
