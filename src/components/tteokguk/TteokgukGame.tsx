@@ -83,7 +83,18 @@ export default function TteokgukGame() {
     const hearts = parseHearts(q);
 
     const boot = (fn: () => void) => {
-      const id = window.setTimeout(fn, 0);
+      const id = window.setTimeout(() => {
+        fn();
+        // 딥링크는 시작 장면만 점프. 이후 플레이는 일반 세션처럼 저장·이어하기.
+        if (qaRef.current) {
+          qaRef.current = false;
+          const url = new URL(window.location.href);
+          if (url.search) {
+            url.search = "";
+            window.history.replaceState({}, "", `${url.pathname}${url.hash}`);
+          }
+        }
+      }, 0);
       return () => window.clearTimeout(id);
     };
 

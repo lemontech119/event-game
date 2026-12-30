@@ -412,14 +412,22 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
       dialogue: hotspot.lines ?? null,
       examineNote: null,
       toast: "쪼꼬와 ‘여분 리본’에 대해 대화할 수 있게 되었다!",
-      mode: "idle",
+      mode: state.closeup ? "examine" : "idle",
     };
   }
 
   if (hotspot.id === "c3-jam") {
     const { state: next, lines } = jamExamineLines(state);
-    return { ...next, dialogue: lines, examineNote: null, mode: "idle" };
+    return {
+      ...next,
+      dialogue: lines,
+      examineNote: null,
+      mode: state.closeup ? "examine" : "idle",
+    };
   }
+
+  // 클로즈업 안에서는 조사 모드를 유지해 연속 클릭이 끊기지 않게 한다.
+  const afterExamineMode = state.closeup ? ("examine" as const) : ("idle" as const);
 
   if (hotspot.evidenceId) {
     const id = hotspot.evidenceId;
@@ -429,7 +437,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
         ...state,
         dialogue: hotspot.alreadyLines ?? hotspot.lines ?? null,
         examineNote: null,
-        mode: "idle",
+        mode: afterExamineMode,
       };
     }
     let next =
@@ -440,7 +448,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
       ...next,
       dialogue: hotspot.lines ?? null,
       examineNote: null,
-      mode: "idle",
+      mode: afterExamineMode,
     };
   }
 
@@ -448,7 +456,7 @@ export function examineHotspot(state: InvestigateState, hotspot: Hotspot): Inves
     ...state,
     dialogue: hotspot.lines ?? null,
     examineNote: null,
-    mode: "idle",
+    mode: afterExamineMode,
   };
 }
 

@@ -72,10 +72,11 @@ export const BACKYARD_LOCATION: LocationDef = {
   roomHotspots: [
     {
       id: "by-crate",
-      label: "처마 아래 상자",
-      x: 8,
-      y: 52,
-      w: 24,
+      label: "처마 아래 바구니",
+      // 왼쪽 아래 열린 바구니 + 구겨진 종이 (실측 맞춤)
+      x: 2,
+      y: 57,
+      w: 20,
       h: 30,
       z: 2,
       kind: "evidence",
@@ -101,10 +102,11 @@ export const BACKYARD_LOCATION: LocationDef = {
     {
       id: "by-tracks",
       label: "눈 위 바퀴 자국",
-      x: 32,
-      y: 62,
+      // 가운데 눈밭을 가로지르는 곡선 자국 (왼쪽 호 포함)
+      x: 22,
+      y: 50,
       w: 28,
-      h: 22,
+      h: 19,
       z: 1,
       kind: "examine",
       lines: [
@@ -117,10 +119,11 @@ export const BACKYARD_LOCATION: LocationDef = {
     {
       id: "by-dessert-door",
       label: "디저트 작업실 문",
-      x: 72,
-      y: 28,
-      w: 18,
-      h: 36,
+      // 오른쪽 건물 문 + 컵케이크·딸기 장식 (수레와 겹치지 않게 y≤45)
+      x: 71,
+      y: 21,
+      w: 11,
+      h: 24,
       z: 1,
       kind: "examine",
       lines: [
@@ -130,10 +133,11 @@ export const BACKYARD_LOCATION: LocationDef = {
     {
       id: "by-cart",
       label: "납품 수레",
-      x: 58,
-      y: 45,
-      w: 36,
-      h: 45,
+      // 오른쪽 앞 딸기 무늬 덮개 수레 (문과 겹침 제거)
+      x: 67,
+      y: 46,
+      w: 33,
+      h: 53,
       z: 2,
       kind: "closeup",
       closeup: "backyard",
@@ -147,10 +151,11 @@ export const BACKYARD_LOCATION: LocationDef = {
         {
           id: "c6-cover",
           label: "딸기 무늬 덮개",
-          x: 8,
-          y: 15,
-          w: 48,
-          h: 65,
+          // 클로즈업 왼쪽 분홍 천 (접힌 모서리에 대나무·금가루)
+          x: 0,
+          y: 6,
+          w: 41,
+          h: 62,
           z: 2,
           kind: "evidence",
           evidenceId: "pink-cover",
@@ -175,10 +180,10 @@ export const BACKYARD_LOCATION: LocationDef = {
         {
           id: "c6-gold",
           label: "황금빛 가루",
-          x: 48,
-          y: 40,
-          w: 22,
-          h: 30,
+          x: 39,
+          y: 29,
+          w: 25,
+          h: 29,
           z: 1,
           kind: "examine",
           lines: [
@@ -191,16 +196,32 @@ export const BACKYARD_LOCATION: LocationDef = {
         {
           id: "c6-ring",
           label: "둥근 물자국",
-          x: 68,
-          y: 35,
-          w: 26,
-          h: 40,
+          x: 66,
+          y: 29,
+          w: 33,
+          h: 32,
           z: 1,
           kind: "examine",
           lines: [
             line(
               "c6-r-1",
               "둥근 물자국… 차가운 것을 올려두었다가 녹은 자리 같아.",
+            ),
+          ],
+        },
+        {
+          id: "c6-ladle",
+          label: "나무 국자",
+          x: 37,
+          y: 75,
+          w: 30,
+          h: 24,
+          z: 1,
+          kind: "examine",
+          lines: [
+            line(
+              "c6-ld-1",
+              "수레 아래쪽에 나무 국자가 걸쳐져 있어. 대주방 문양이랑 같은 느낌이야.",
             ),
           ],
         },
@@ -315,24 +336,24 @@ export const DAY2_PACK_HOTSPOT: Hotspot = {
   alreadyLines: [line("c3-pa-a", "삼각 포장 견본. 칼선 비교가 중요해.")],
 };
 
-/** 2차 조사 빈 곳 관찰 */
+/** 2차 조사 빈 곳 관찰 — 실제 배경/클로즈업에 보이는 것만 */
 export const DAY2_EMPTY_OBSERVATIONS: Record<string, string[]> = {
   "backyard:room": [
-    "눈 위에 발자국이 조금 있지만, 수레 자국만큼 뚜렷하진 않아.",
-    "처마 아래 등불이 따뜻하게 빛나고 있어.",
-    "얼음 창고 문 쪽으로 서리가 끼어 있네.",
-    "평범한 뒷마당 돌바닥이야. 수상한 곳을 더 눌러보자.",
+    "돌바닥에 눈이 얇게 쌓여 있고, 수레바퀴 자국이 선명해.",
+    "왼쪽 처마 아래 등불이 따뜻하게 빛나고 있어.",
+    "가운데 문 위로 고드름이 잔뜩 매달려 있네. 얼음 창고 쪽인가?",
+    "왼쪽 문 옆에는 나무 상자가 쌓여 있어. 수상한 건 바구니 쪽인 듯.",
   ],
   "backyard:backyard": [
-    "나무결 사이로 황금 가루가 조금 더 끼어 있는 것 같아.",
-    "수레 옆판의 국자 문양이 또렷해.",
-    "눈 더미에는 특별한 게 없어.",
-    "여긴 이미 살펴본 자리야. 덮개 쪽을 다시 볼까?",
+    "거친 나무결 위에 뭔가 올려뒀던 자국이 남아 있어.",
+    "수레 가장자리에 나무 국자가 걸쳐져 있네.",
+    "뒤로 눈이 쌓인 돌담과 화분이 흐릿하게 보여.",
+    "여긴 이미 살펴본 자리야. 딸기 무늬 분홍 덮개 쪽을 다시 볼까?",
   ],
 };
 
 export const DAY2_EXAMINE_HINTS: Record<string, string> = {
-  "backyard:room": "왼쪽 상자랑 오른쪽 납품 수레를 꼭 확인해 봐!",
+  "backyard:room": "왼쪽 바구니랑 오른쪽 납품 수레를 꼭 확인해 봐!",
   "backyard:backyard": "딸기 무늬 분홍 덮개를 자세히 살펴보자.",
 };
 
