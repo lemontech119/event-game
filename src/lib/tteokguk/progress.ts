@@ -7,6 +7,7 @@ import { createCourtStateAtRound } from "./court";
 import { startSecondInvestigation } from "./investigate";
 
 export const PROGRESS_STORAGE_KEY = "tteokguk-progress-v2";
+const PROGRESS_EVENT = "tteokguk-progress";
 
 export interface ProgressBlob {
   version: 2;
@@ -18,6 +19,31 @@ export interface ProgressBlob {
   /** 1일차→2일차로 넘긴 하트 */
   carriedHearts?: number;
   savedAt: number;
+}
+
+function notifyProgressListeners(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(PROGRESS_EVENT));
+}
+
+/** useSyncExternalStore용 — SSR 스냅샷은 항상 false */
+export function subscribeProgressSave(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => onStoreChange();
+  window.addEventListener(PROGRESS_EVENT, handler);
+  window.addEventListener("storage", handler);
+  return () => {
+    window.removeEventListener(PROGRESS_EVENT, handler);
+    window.removeEventListener("storage", handler);
+  };
+}
+
+export function getProgressSaveSnapshot(): boolean {
+  return hasProgressSave();
+}
+
+export function getServerProgressSaveSnapshot(): boolean {
+  return false;
 }
 
 export function hasProgressSave(): boolean {
@@ -34,7 +60,7 @@ export function hasProgressSave(): boolean {
 
 export function saveProgress(blob: Omit<ProgressBlob, "version" | "savedAt">): void {
   if (typeof window === "undefined") return;
-  // QA 세션은 호출측에서 막음
+  // QA 딥링크 세션은 호출측에서 막음 — 일반 저장을 덮어쓰지 않음
   try {
     const cleaned: ProgressBlob = {
       version: 2,
@@ -79,6 +105,7 @@ export function saveProgress(blob: Omit<ProgressBlob, "version" | "savedAt">): v
       savedAt: Date.now(),
     };
     window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(cleaned));
+    notifyProgressListeners();
   } catch {
     /* ignore quota */
   }
@@ -139,4 +166,5 @@ export function loadProgress(): ProgressBlob | null {
 export function clearProgress(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+  notifyProgressListeners();
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ALL_IMAGE_SRCS } from "@/data/tteokguk/assets";
 import { INVESTIGATION2_INTRO } from "@/data/tteokguk/day2";
 import {
@@ -33,9 +33,11 @@ import {
 } from "@/lib/tteokguk/investigate";
 import {
   clearProgress,
-  hasProgressSave,
+  getProgressSaveSnapshot,
+  getServerProgressSaveSnapshot,
   loadProgress,
   saveProgress,
+  subscribeProgressSave,
 } from "@/lib/tteokguk/progress";
 import { ChoiceScreen } from "./ChoiceScreen";
 import { CourtScreen } from "./CourtScreen";
@@ -51,9 +53,7 @@ function parseHearts(q: URLSearchParams): number {
   return MAX_HEARTS;
 }
 
-function isQaSession(): boolean {
-  if (typeof window === "undefined") return false;
-  const q = new URLSearchParams(window.location.search);
+function detectQaParams(q: URLSearchParams): boolean {
   return (
     q.get("ch2") === "1" ||
     q.get("ch3") === "1" ||
@@ -69,12 +69,16 @@ export default function TteokgukGame() {
   const [invest, setInvest] = useState<InvestigateState | null>(null);
   const [court, setCourt] = useState<CourtState | null>(null);
   const [departTalk, setDepartTalk] = useState(false);
-  const [hasSave, setHasSave] = useState(() =>
-    typeof window !== "undefined" ? hasProgressSave() : false,
+  // SSR 스냅샷 false → 하이드레이션 불일치 없음. 저장/삭제는 progress 이벤트로 동기화
+  const hasSave = useSyncExternalStore(
+    subscribeProgressSave,
+    getProgressSaveSnapshot,
+    getServerProgressSaveSnapshot,
   );
   /** 1일차→2일차로 넘긴 하트 */
   const [carriedHearts, setCarriedHearts] = useState(MAX_HEARTS);
-  const qaRef = useRef(false);
+  /** QA 딥링크 세션 — 페이지 수명 동안 일반 저장을 덮어쓰거나 지우지 않음 */
+  const qaSessionRef = useRef(false);
   const recessOnce = useRef(false);
 
   /** QA URL / 이어하기 */
@@ -85,9 +89,8 @@ export default function TteokgukGame() {
     const boot = (fn: () => void) => {
       const id = window.setTimeout(() => {
         fn();
-        // 딥링크는 시작 장면만 점프. 이후 플레이는 일반 세션처럼 저장·이어하기.
-        if (qaRef.current) {
-          qaRef.current = false;
+        // QA는 시작 장면만 점프. URL만 정리하고, 세션 플래그는 유지해 저장을 건드리지 않음.
+        if (qaSessionRef.current) {
           const url = new URL(window.location.href);
           if (url.search) {
             url.search = "";
@@ -99,8 +102,10 @@ export default function TteokgukGame() {
     };
 
     // 우선순위: day2 → inv2 → recess → ch3 → ch2
+    if (!detectQaParams(q)) return;
+
     if (q.get("day2") === "1") {
-      qaRef.current = true;
+      qaSessionRef.current = true;
       const roundRaw = Number(q.get("round") || "6");
       const allowed: CourtRound[] = [6, 4, 5];
       const round = (allowed.includes(roundRaw as CourtRound)
@@ -128,7 +133,7 @@ export default function TteokgukGame() {
     }
 
     if (q.get("inv2") === "1") {
-      qaRef.current = true;
+      qaSessionRef.current = true;
       const day1 = createCourtReadyInvestigate(1);
       // 1차 완료 상태로 만든 뒤 2차 시작 — day2 증거는 아직 없음
       const ready = startSecondInvestigation({
@@ -158,7 +163,7 @@ export default function TteokgukGame() {
     }
 
     if (q.get("recess") === "1") {
-      qaRef.current = true;
+      qaSessionRef.current = true;
       const ready = createCourtReadyInvestigate(1);
       return boot(() => {
         setInvest(ready);
@@ -169,7 +174,7 @@ export default function TteokgukGame() {
     }
 
     if (q.get("ch3") === "1") {
-      qaRef.current = true;
+      qaSessionRef.current = true;
       const roundRaw = Number(q.get("round") || "0");
       const endingQ = q.get("ending");
       // 기존 호환: round 4/5는 2일차 전체 증거, 1~3은 1일차 증거
@@ -212,7 +217,7 @@ export default function TteokgukGame() {
     }
 
     if (q.get("ch2") === "1") {
-      qaRef.current = true;
+      qaSessionRef.current = true;
       const base = createInvestigateState();
       const next: InvestigateState = {
         ...base,
@@ -231,9 +236,9 @@ export default function TteokgukGame() {
 
   }, []);
 
-  // 자동 저장 (QA 제외)
+  // 자동 저장 (QA 세션은 일반 저장을 절대 건드리지 않음)
   useEffect(() => {
-    if (qaRef.current || isQaSession()) return;
+    if (qaSessionRef.current) return;
     if (phase === "title" || phase === "prologue" || phase === "choice") return;
     if (phase === "ending-refuse") {
       clearProgress();
@@ -260,13 +265,13 @@ export default function TteokgukGame() {
     setCourt(null);
     setDepartTalk(false);
     recessOnce.current = false;
-    setHasSave(hasProgressSave());
     setPhase("title");
   }, []);
 
   const toTitleClear = useCallback(() => {
-    clearProgress();
-    setHasSave(false);
+    if (!qaSessionRef.current) {
+      clearProgress();
+    }
     toTitle();
   }, [toTitle]);
 
@@ -283,13 +288,13 @@ export default function TteokgukGame() {
   const startInvestigation = useCallback(() => {
     setInvest(createInvestigateState());
     setDepartTalk(false);
-    setHasSave(true);
     setPhase("investigate");
   }, []);
 
   const startNewGame = useCallback(() => {
-    clearProgress();
-    setHasSave(false);
+    if (!qaSessionRef.current) {
+      clearProgress();
+    }
     setPostReady(false);
     setInvest(null);
     setCourt(null);
@@ -301,10 +306,7 @@ export default function TteokgukGame() {
 
   const continueGame = useCallback(() => {
     const saved = loadProgress();
-    if (!saved) {
-      setHasSave(false);
-      return;
-    }
+    if (!saved) return;
     if (typeof saved.carriedHearts === "number") {
       setCarriedHearts(saved.carriedHearts);
     }
@@ -331,7 +333,6 @@ export default function TteokgukGame() {
     setCourt(null);
     setInvest((prev) => (prev ? startSecondInvestigation(prev) : prev));
     setDepartTalk(false);
-    setHasSave(true);
     setPhase("investigation2-intro");
   }, [court?.hearts]);
 
@@ -350,8 +351,9 @@ export default function TteokgukGame() {
   }, []);
 
   const onInnocentEndingTitle = useCallback(() => {
-    clearProgress();
-    setHasSave(false);
+    if (!qaSessionRef.current) {
+      clearProgress();
+    }
     toTitle();
   }, [toTitle]);
 
@@ -379,7 +381,9 @@ export default function TteokgukGame() {
           key="refuse"
           lines={REFUSE_LINES}
           onComplete={() => {
-            clearProgress();
+            if (!qaSessionRef.current) {
+              clearProgress();
+            }
             setPhase("ending-refuse");
           }}
         />

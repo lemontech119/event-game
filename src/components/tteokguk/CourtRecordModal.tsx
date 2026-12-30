@@ -81,9 +81,6 @@ export function CourtRecordModal({
                     />
                     <span className="min-w-0 flex-1">
                       {index + 1}. {e.name}
-                      {e.bait ? (
-                        <span className="ml-1 text-[10px] text-[#8a7a5c]">미끼</span>
-                      ) : null}
                     </span>
                     {p?.updated && (
                       <span className="shrink-0 rounded bg-[#f5d76e]/20 px-1.5 text-[10px] font-bold text-[#f5d76e]">

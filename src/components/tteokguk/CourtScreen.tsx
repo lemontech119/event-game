@@ -104,7 +104,9 @@ export function CourtScreen({
       <div className="relative z-10 flex flex-1 flex-col gap-3 px-2.5 pb-3 pt-2 sm:px-3">
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="min-w-0 flex-1 rounded-lg border border-[#c9a227]/70 bg-[#0d1528]/90 px-2 py-1.5">
-            <p className="truncate text-xs font-extrabold text-[#f5e6b8]">{def.title}</p>
+            <p className="whitespace-nowrap text-xs font-extrabold leading-tight text-[#f5e6b8]">
+              {def.title}
+            </p>
           </div>
           <div
             className="shrink-0 rounded-lg border border-[#c9a227]/50 bg-[#1a2744]/90 px-2 py-1.5 text-sm tracking-tight"
